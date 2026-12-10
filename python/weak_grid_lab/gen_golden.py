@@ -44,6 +44,7 @@ def generate_golden(out_path: Path | None = None) -> Path:
                     "least_damped_freq_hz": round(float(an["least_damped_freq_hz"]), 4),
                     "least_damped_zeta": round(float(an["least_damped_zeta"]), 4),
                     "phase_margin_deg": round(float(an["phase_margin_deg"]), 3),
+                    "vector_margin": round(float(an["vector_margin"]), 4),
                     "top_state": top["state"],
                     "top_factor": round(float(top["factor"]), 4),
                 },

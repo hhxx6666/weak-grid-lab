@@ -841,7 +841,7 @@
   }
 
   function analyzeSmallSignal(mode, grid, p, nFreqs, eigenvaluesOnly) {
-    const N_F = nFreqs || 110;
+    const N_F = nFreqs || 140;
     const eq = mode === "gfl" ? gflEquilibrium(grid, p) : gfmEquilibrium(grid, p);
     const x0 = eq.x;
     const n = x0.length;

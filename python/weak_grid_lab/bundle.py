@@ -9,12 +9,11 @@ import re
 from pathlib import Path
 
 
-def build_standalone(repo_root: Path | None = None) -> Path:
+def render_standalone(repo_root: Path | None = None) -> tuple[Path, str]:
     if repo_root is None:
         repo_root = Path(__file__).resolve().parents[2]
     web_dir = repo_root / "web"
     dist_dir = repo_root / "dist"
-    dist_dir.mkdir(parents=True, exist_ok=True)
 
     html = (web_dir / "index.html").read_text(encoding="utf-8")
     css = (web_dir / "styles.css").read_text(encoding="utf-8")
@@ -32,12 +31,31 @@ def build_standalone(repo_root: Path | None = None) -> Path:
         return f"<script>\n// === {src} ===\n{js_text}\n</script>"
 
     html = re.sub(r'<script src="([^"]+)"></script>', _replace_script, html)
+    return dist_dir / "weak-grid-lab-standalone.html", html
 
-    out_path = dist_dir / "weak-grid-lab-standalone.html"
-    out_path.write_text(html, encoding="utf-8")
+
+def build_standalone(repo_root: Path | None = None) -> Path:
+    out_path, html = render_standalone(repo_root)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(html, encoding="utf-8", newline="\n")
     return out_path
 
 
+def check_standalone_fresh(repo_root: Path | None = None) -> bool:
+    out_path, expected = render_standalone(repo_root)
+    if not out_path.exists():
+        return False
+    actual = out_path.read_text(encoding="utf-8").replace("\r\n", "\n")
+    return actual == expected.replace("\r\n", "\n")
+
+
 if __name__ == "__main__":
-    p = build_standalone()
-    print(f"Built standalone bundle: {p} ({p.stat().st_size / 1024:.1f} KB)")
+    import sys
+    if "--check" in sys.argv:
+        if not check_standalone_fresh():
+            print("ERROR: dist/weak-grid-lab-standalone.html is stale! Run: python -m weak_grid_lab.bundle", file=sys.stderr)
+            raise SystemExit(1)
+        print("OK: dist/weak-grid-lab-standalone.html is up to date.")
+    else:
+        p = build_standalone()
+        print(f"Built standalone bundle: {p} ({p.stat().st_size / 1024:.1f} KB)")

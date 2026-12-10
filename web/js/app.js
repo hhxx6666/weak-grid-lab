@@ -261,8 +261,8 @@
   let analysisTimer = null;
   function scheduleSmallSignalAnalysis(immediate, refreshMap) {
     const run = () => {
-      state.anGFL = P.analyzeSmallSignal("gfl", sim.grid, sim.gfl, 96);
-      state.anGFM = P.analyzeSmallSignal("gfm", sim.grid, sim.gfm, 96);
+      state.anGFL = P.analyzeSmallSignal("gfl", sim.grid, sim.gfl);
+      state.anGFM = P.analyzeSmallSignal("gfm", sim.grid, sim.gfm);
       updateStabilityKPIs();
       if (refreshMap && state.stabTab === "heatmap") {
         state.heatmap = P.computeStabilityHeatmap(state.heatmapKind, sim.grid, sim.gfl, sim.gfm);

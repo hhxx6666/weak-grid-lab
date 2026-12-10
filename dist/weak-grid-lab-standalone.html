@@ -2264,7 +2264,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
   }
 
   function analyzeSmallSignal(mode, grid, p, nFreqs, eigenvaluesOnly) {
-    const N_F = nFreqs || 110;
+    const N_F = nFreqs || 140;
     const eq = mode === "gfl" ? gflEquilibrium(grid, p) : gfmEquilibrium(grid, p);
     const x0 = eq.x;
     const n = x0.length;
@@ -4471,8 +4471,8 @@ input[type="range"]::-webkit-slider-thumb:hover {
   let analysisTimer = null;
   function scheduleSmallSignalAnalysis(immediate, refreshMap) {
     const run = () => {
-      state.anGFL = P.analyzeSmallSignal("gfl", sim.grid, sim.gfl, 96);
-      state.anGFM = P.analyzeSmallSignal("gfm", sim.grid, sim.gfm, 96);
+      state.anGFL = P.analyzeSmallSignal("gfl", sim.grid, sim.gfl);
+      state.anGFM = P.analyzeSmallSignal("gfm", sim.grid, sim.gfm);
       updateStabilityKPIs();
       if (refreshMap && state.stabTab === "heatmap") {
         state.heatmap = P.computeStabilityHeatmap(state.heatmapKind, sim.grid, sim.gfl, sim.gfm);

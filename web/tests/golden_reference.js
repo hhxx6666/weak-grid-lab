@@ -41,6 +41,7 @@
       "least_damped_freq_hz": 2.1062,
       "least_damped_zeta": 0.9412,
       "phase_margin_deg": 72.632,
+      "vector_margin": 0.6094,
       "top_state": "i_q_ref",
       "top_factor": 0.4817
     }
@@ -91,6 +92,7 @@
       "least_damped_freq_hz": 2.1242,
       "least_damped_zeta": 0.1112,
       "phase_margin_deg": 27.509,
+      "vector_margin": 0.4773,
       "top_state": "delta_vsg",
       "top_factor": 0.4805
     }
@@ -141,6 +143,7 @@
       "least_damped_freq_hz": 5.0096,
       "least_damped_zeta": 0.3425,
       "phase_margin_deg": 72.85,
+      "vector_margin": 1.1287,
       "top_state": "delta_dvc",
       "top_factor": 0.4713
     }
@@ -184,6 +187,7 @@
       "least_damped_freq_hz": 18.3917,
       "least_damped_zeta": -0.5854,
       "phase_margin_deg": -37.253,
+      "vector_margin": 0.5355,
       "top_state": "delta_pll",
       "top_factor": 0.2334
     }
@@ -234,6 +238,7 @@
       "least_damped_freq_hz": 0.9403,
       "least_damped_zeta": 0.3168,
       "phase_margin_deg": 29.349,
+      "vector_margin": 0.4828,
       "top_state": "delta_vsg",
       "top_factor": 0.4863
     }
@@ -284,6 +289,7 @@
       "least_damped_freq_hz": 1.4093,
       "least_damped_zeta": 0.8165,
       "phase_margin_deg": 60.311,
+      "vector_margin": 0.8869,
       "top_state": "p_filt",
       "top_factor": 0.4736
     }
@@ -327,6 +333,7 @@
       "least_damped_freq_hz": 2.0906,
       "least_damped_zeta": 0.9419,
       "phase_margin_deg": 71.913,
+      "vector_margin": 0.6042,
       "top_state": "i_q_ref",
       "top_factor": 0.4817
     }
@@ -377,6 +384,7 @@
       "least_damped_freq_hz": 1.6907,
       "least_damped_zeta": -0.03,
       "phase_margin_deg": -5.395,
+      "vector_margin": 0.1092,
       "top_state": "delta_vsg",
       "top_factor": 0.4828
     }
@@ -427,6 +435,7 @@
       "least_damped_freq_hz": 20.6452,
       "least_damped_zeta": -0.279,
       "phase_margin_deg": 139.471,
+      "vector_margin": 1.6357,
       "top_state": "delta_dvc",
       "top_factor": 0.3387
     }
@@ -470,6 +479,7 @@
       "least_damped_freq_hz": 26.418,
       "least_damped_zeta": 0.2031,
       "phase_margin_deg": 18.764,
+      "vector_margin": 0.2392,
       "top_state": "x_id",
       "top_factor": 0.2373
     }
@@ -520,6 +530,7 @@
       "least_damped_freq_hz": 1.5567,
       "least_damped_zeta": 0.1781,
       "phase_margin_deg": 27.609,
+      "vector_margin": 0.4602,
       "top_state": "delta_vsg",
       "top_factor": 0.4841
     }
@@ -570,6 +581,7 @@
       "least_damped_freq_hz": 3.3943,
       "least_damped_zeta": 0.495,
       "phase_margin_deg": 65.261,
+      "vector_margin": 0.9387,
       "top_state": "delta_dvc",
       "top_factor": 0.4786
     }
@@ -613,6 +625,7 @@
       "least_damped_freq_hz": 27.9819,
       "least_damped_zeta": 0.1209,
       "phase_margin_deg": 12.52,
+      "vector_margin": 0.1576,
       "top_state": "x_id",
       "top_factor": 0.2116
     }
@@ -663,6 +676,7 @@
       "least_damped_freq_hz": 1.3686,
       "least_damped_zeta": 0.1522,
       "phase_margin_deg": 24.209,
+      "vector_margin": 0.4079,
       "top_state": "delta_vsg",
       "top_factor": 0.4864
     }
@@ -713,6 +727,7 @@
       "least_damped_freq_hz": 3.4415,
       "least_damped_zeta": 0.4894,
       "phase_margin_deg": 65.722,
+      "vector_margin": 0.9414,
       "top_state": "delta_dvc",
       "top_factor": 0.4811
     }
@@ -756,6 +771,7 @@
       "least_damped_freq_hz": 23.5946,
       "least_damped_zeta": -0.151,
       "phase_margin_deg": -15.457,
+      "vector_margin": 0.2201,
       "top_state": "delta_pll",
       "top_factor": 0.2405
     }
@@ -806,6 +822,7 @@
       "least_damped_freq_hz": 1.3021,
       "least_damped_zeta": 0.2225,
       "phase_margin_deg": 29.455,
+      "vector_margin": 0.4791,
       "top_state": "delta_vsg",
       "top_factor": 0.4854
     }
@@ -856,6 +873,7 @@
       "least_damped_freq_hz": 2.6422,
       "least_damped_zeta": 0.5961,
       "phase_margin_deg": 65.739,
+      "vector_margin": 0.9139,
       "top_state": "delta_dvc",
       "top_factor": 0.4788
     }

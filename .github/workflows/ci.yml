@@ -37,9 +37,10 @@ jobs:
       - name: Run JavaScript engine test suite (18-point Python-vs-JS golden check + RK4 + heatmap)
         run: node web/tests/test_web_engine.js
 
-      - name: Verify standalone offline HTML bundle builds cleanly
+      - name: Verify standalone offline HTML bundle is up to date (not stale)
         env:
           PYTHONPATH: python
         run: |
+          python -m weak_grid_lab.bundle --check
           python -m weak_grid_lab.bundle
-          test -s dist/weak-grid-lab-standalone.html
+          git diff --exit-code dist/weak-grid-lab-standalone.html

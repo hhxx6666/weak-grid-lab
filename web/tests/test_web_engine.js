@@ -59,11 +59,11 @@
       }
     };
 
-    // 1. 18-point Python-vs-JS Golden Cross-Verification
+    // 1. 18-point Python-vs-JS Golden Cross-Verification (using default nFreqs, no override)
     assert(Array.isArray(GOLDEN) && GOLDEN.length === 18, "Expected 18 golden reference cases");
     for (const tc of GOLDEN) {
       run(`golden:${tc.id}`, () => {
-        const an = P.analyzeSmallSignal(tc.mode, tc.grid, tc.params, 140, false);
+        const an = P.analyzeSmallSignal(tc.mode, tc.grid, tc.params);
         const exp = tc.expected;
         assert(an.eq_ok === exp.eq_ok, `eq_ok mismatch (${an.eq_ok} vs ${exp.eq_ok})`);
         assert(an.status === exp.status, `status mismatch (${an.status} vs ${exp.status})`);
@@ -73,6 +73,7 @@
         // For near-180deg unstable wrap edge in droop_dvc low-damping, allow larger PM tolerance
         const pmTol = (tc.arch === "gfm_droop" && exp.status === "UNSTABLE") ? 5.0 : 0.8;
         assertClose(an.phase_margin_deg, exp.phase_margin_deg, pmTol, "phase_margin_deg");
+        assertClose(an.vector_margin, exp.vector_margin, 0.01, "vector_margin");
         const top = an.dominant_participation[0];
         assert(top && Number.isFinite(top.factor), "participation factor finite");
         assertClose(top.factor, exp.top_factor, 0.035, "top_participation_factor");
