@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>WeakGrid-GFM Lab — Browser JS Test Runner</title>
+  <style>
+    body { background: #0a0f17; color: #e2e8f0; font-family: Consolas, monospace; padding: 20px; font-size: 13px; }
+    h1 { font-size: 16px; color: #38bdf8; margin-bottom: 12px; }
+    .summary { font-size: 14px; font-weight: 700; padding: 10px 14px; border-radius: 6px; margin-bottom: 14px; }
+    .pass { background: rgba(16,185,129,0.16); color: #34d399; border: 1px solid #10b981; }
+    .fail { background: rgba(244,63,94,0.16); color: #fb7185; border: 1px solid #f43f5e; }
+    .row { padding: 3px 0; border-bottom: 1px solid #1e293b; }
+    .ok { color: #34d399; }
+    .err { color: #fb7185; }
+  </style>
+</head>
+<body>
+  <h1>WeakGrid-GFM Lab — Automated Browser JS Verification Suite</h1>
+  <div id="summary" class="summary">Running tests...</div>
+  <div id="list"></div>
+
+  <script src="../js/math_linalg.js"></script>
+  <script src="../js/physics_engine.js"></script>
+  <script src="golden_reference.js"></script>
+  <script src="test_web_engine.js"></script>
+  <script>
+    const res = window.runAllWebTests();
+    const sumEl = document.getElementById("summary");
+    sumEl.textContent = `RESULT: ${res.passed}/${res.total} PASSED (${res.failed} FAILED)`;
+    sumEl.className = "summary " + (res.failed === 0 ? "pass" : "fail");
+    const listEl = document.getElementById("list");
+    for (const r of res.results) {
+      const div = document.createElement("div");
+      div.className = "row";
+      div.innerHTML = r.ok
+        ? `<span class="ok">[PASS]</span> ${r.name} (${r.ms} ms)`
+        : `<span class="err">[FAIL]</span> ${r.name} (${r.ms} ms) — ${r.error}`;
+      listEl.appendChild(div);
+    }
+    window.__WebTestSummary = res;
+  </script>
+</body>
+</html>

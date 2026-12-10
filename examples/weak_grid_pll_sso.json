@@ -1,0 +1,69 @@
+{
+  "schema": "weak-grid-lab/case/v1",
+  "metadata": {
+    "exported_at": "2026-12-10T11:00:00Z",
+    "preset": "weak_pll_instability",
+    "notes": "Reproducible benchmark case: SCR=1.35, f_PLL=35 Hz triggers 18.4 Hz GFL SSO while both GFM-VSG and GFM-Droop remain stable."
+  },
+  "solver": {
+    "dt": 0.0001,
+    "viewMode": "twin",
+    "gfmVariant": "vsg_va"
+  },
+  "grid": {
+    "f_nom": 50.0,
+    "scr": 1.35,
+    "xr_ratio": 8.0,
+    "v_g": 1.0,
+    "l_f": 0.08,
+    "r_f": 0.01,
+    "c_f": 0.05,
+    "r_d": 0.08
+  },
+  "gfl": {
+    "p_ref": 0.85,
+    "q_ref": 0.0,
+    "f_pll": 35.0,
+    "zeta_pll": 0.65,
+    "f_ci": 200.0,
+    "tau_v": 0.025,
+    "tau_p": 0.03,
+    "k_qv": 1.2,
+    "i_max": 1.2,
+    "v_max": 1.35,
+    "lvrt_enabled": true,
+    "k_q_lvrt": 2.0,
+    "v_lvrt_th": 0.9,
+    "k_ff": 0.2,
+    "tau_ff": 0.004
+  },
+  "gfm": {
+    "variant": "vsg_va",
+    "p_ref": 0.85,
+    "q_ref": 0.0,
+    "v_ref": 1.0,
+    "j_virt": 6.0,
+    "d_virt": 25.0,
+    "k_q": 0.08,
+    "tau_p": 0.005,
+    "tau_p_droop": 0.04,
+    "tau_q": 0.02,
+    "r_v": 0.04,
+    "x_v": 0.15,
+    "f_ci": 250.0,
+    "r_ad": 0.12,
+    "tau_ad": 0.008,
+    "i_max": 1.2,
+    "i_th_vi": 1.05,
+    "k_vi": 1.6,
+    "vi_xr": 3.5,
+    "v_max": 1.35,
+    "vi_lvrt_enabled": true,
+    "p_freeze_lvrt": true
+  },
+  "event": {
+    "kind": "p_step",
+    "t_start": 0.25,
+    "dp_step": 0.05
+  }
+}

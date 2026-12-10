@@ -1,0 +1,99 @@
+# WeakGrid-GFM Lab
+
+**Interactive Weak Grid & Grid-Forming (GFM / VSG & Droop-DVC) vs. Grid-Following (GFL) Instability Laboratory**
+
+[简体中文](README.zh-CN.md) | English
+
+A lightweight, zero-dependency, open-source Web & Python laboratory for exploring weak-grid sub-synchronous oscillations (SSO), synthetic inertia, low-voltage ride-through (LVRT), small-signal impedance stability, modal participation factors, and 2D stability phase diagrams — running in your browser at 10 kHz RK4 (`dt = 100 µs`) and cross-verified against published analytical literature benchmarks.
+
+![Web Lab Interactive Workbench](docs/ui_dashboard.png)
+
+*Live 10 kHz Web Lab showing twin GFL vs. GFM oscilloscope, click-to-jump 2D `SCR × f_PLL` stability phase map, phase portrait, and synchronous phasor diagram. See also [Verified Physics Benchmarks](docs/stability_comparison.png).*
+
+## Key Capabilities
+
+- **Two Structurally Distinct GFM Implementations (Cross-Architecture Proof)**:
+  - **Variant A — Dynamic Virtual Admittance VSG (`vsg_va`, 14 states)**: Swing equation ($J, D$) + dynamic virtual stator ODE $(R_v, X_v)$ + inner dq current loop + adaptive VI-LVRT circular current limiter.
+  - **Variant B — P-f / Q-V Droop Direct-Voltage-Controlled GFM (`droop_dvc`, 11 states)**: First-order power-filter frequency droop ($\Delta\omega = (P_{\text{ref}} - P_f)/D$, no explicit rotor inertia state) + single-loop direct bridge voltage forming (no inner current PI) + high-pass transient active damping + Threshold Virtual Impedance (TVI) fault current limiting.
+  - Both GFM architectures confirm weak-grid stability at `SCR = 1.35` (while GFL collapses into 18.4 Hz SSO) AND both exhibit stiff-grid low-damping dual instability at `SCR = 8.0, D = 1.5` (at different characteristic frequencies: 1.69 Hz vs. 20.65 Hz).
+- **Interactive 2D Stability Phase Map (`SCR × f_PLL` & `GFM` Maps, Click-to-Jump)**:
+  - Live browser heatmap with exact white stability boundary contour ($\max \text{Re}(\lambda) = 0$) and operating-point crosshair; click any point on the phase map to immediately jump both inverters to that operating point.
+- **Modal Participation Factors (Who Drives the Unstable Pole?)**:
+  - Computes normalized left/right eigenvector participation factors $p_{ki} = \frac{|V_{ki} W_{ik}|}{\sum_m |V_{mi} W_{im}|}$ directly in the browser via complex shifted inverse iteration (and via `np.linalg.eig` in Python), displayed as live bar charts beside the s-plane pole map.
+- **Reproducible Case JSON (`weak-grid-lab/case/v1`)**:
+  - Export/import any operating point + disturbance + GFM variant as a single JSON file ([example](examples/weak_grid_pll_sso.json)), reproducible identically in both the browser UI and Python CLI (`python -m weak_grid_lab.cli run-case`).
+
+## External Literature Benchmarks & Precision Audit
+
+Reproducible via `PYTHONPATH=python python -m weak_grid_lab.cli benchmark`:
+
+### 1. Sun (2011) / Wen et al. (2015) IEEE TPEL Analytical D-Q Impedance Criterion vs. 15-State GFL ODE
+
+Independent closed-form frequency-domain 2×2 dq admittance $\mathbf{Y}_{\text{Wen2015}}(j\omega)$ + Sun (2011) Generalized Nyquist Criterion vs. full 15-state nonlinear ODE eigenvalues ($P_{\text{ref}} = 0.80\text{ pu}$):
+
+| $f_{\text{PLL}}$ (Hz) | $X/R$ | $SCR_{\text{crit}}$ (Analytical) | $SCR_{\text{crit}}$ (15-State ODE) | Rel. Error | $f_{\text{crit}}$ (Analytical vs. ODE) |
+| :---: | :---: | :---: | :---: | :---: | :---: |
+| 12.0 | 8.0 | 2.2366 | 2.2205 | **0.72%** | 22.74 Hz vs. 22.61 Hz |
+| 20.0 | 8.0 | 2.9661 | 2.9448 | **0.72%** | 30.39 Hz vs. 30.33 Hz |
+| 35.0 | 8.0 | 3.6437 | 3.6109 | **0.91%** | 42.13 Hz vs. 41.64 Hz |
+| 20.0 | 4.0 | 2.7610 | 2.7382 | **0.83%** | 29.31 Hz vs. 28.89 Hz |
+
+### 2. Kundur (1994, Ch. 12) Analytical Swing Equation vs. 14-State VSG ODE ($J=6\text{ s}, D=25$)
+
+| $SCR$ | $f_{\text{Kundur}}$ | $f_{\text{ODE}}$ | Freq. Rel. Error | $\zeta_{\text{Kundur}}$ vs. $\zeta_{\text{ODE}}$ |
+| :---: | :---: | :---: | :---: | :---: |
+| 8.0 | 2.157 Hz | 2.125 Hz | **1.47%** | 0.152 vs. 0.111 |
+| 3.0 | 1.564 Hz | 1.557 Hz | **0.45%** | 0.207 vs. 0.178 |
+| 1.5 | 1.063 Hz | 1.075 Hz | **1.17%** | 0.298 vs. 0.276 |
+
+> **Why is $\zeta_{\text{ODE}}$ lower than $\zeta_{\text{Kundur}}$ (by 27% at `SCR=8`, narrowing to 7% at `SCR=1.5`)?**
+> The classical 2nd-order lossless Kundur formula omits the phase lag of the active-power measurement LPF ($\tau_p = 5\text{ ms}$), virtual stator & LC filter electromagnetic dynamics, line resistance $R_g + R_v$, and inner current-loop dynamics. These lags inject negative damping that scales with the electromechanical oscillation frequency ($f_n$), so the damping reduction is strongest in stiff grids (`SCR=8`, $f_n = 2.13\text{ Hz}$) and naturally diminishes as the grid weakens (`SCR=1.5`, $f_n = 1.08\text{ Hz}$). Matching frequency within 1.5% while capturing this physically expected stiff-grid damping erosion is an important fidelity check of the full 14-state model.
+
+### 3. Exact Analytical 11×11 Jacobian vs. Central-Difference ($\varepsilon = 10^{-6}$) Audit
+
+Comparing hand-derived closed-form partial derivatives for `droop_dvc` against the central-difference Jacobian used by the real-time analyzer:
+- **Max matrix entry absolute error**: `4.76 × 10⁻⁷`
+- **Max complex eigenvalue absolute error**: `1.09 × 10⁻⁷`
+
+### 4. Cross-Architecture Robustness Matrix (`GFL` vs. `GFM-VSG` vs. `GFM-Droop`)
+
+Also printed in Section 4 of `cli benchmark`: across all 6 presets, both `vsg_va` and `droop_dvc` remain `STABLE` in the weak-grid PLL SSO case (`SCR = 1.35`) and both exhibit stiff-grid low-damping dual instability (`SCR = 8.0, D = 1.5`) at their respective characteristic frequencies (`1.69 Hz` vs. `20.65 Hz`).
+
+## Scope of Validity (Important Modeling Boundaries)
+
+1. **Local vs. Global Stability**: When an operating point is small-signal unstable ($\max \text{Re}(\lambda) > 0$), the linearized equilibrium is **not an attractor**. s-plane poles and GNC margins provide *local* Lyapunov indicators only; nonlinear limit cycles, current-clamped oscillations, and transient region-of-attraction (RoA) escape must be judged from the time-domain ODE trajectories and `δ-Δf` / `P-δ` phase portraits.
+2. **Non-Smooth / Large-Signal Regimes**: Small-signal impedance plots (GNC / Bode) and closed-loop eigenvalues assume smooth, unsaturated steady-state operation. During deep LVRT voltage sags or whenever `I_max`, `V_max`, or adaptive virtual-impedance limiters engage, small-signal linear criteria **do not apply** (the UI displays an active amber warning banner whenever saturation/LVRT is triggered).
+3. **Numerical Jacobian Conditioning**: Real-time linearization uses central finite differences ($\varepsilon = 10^{-6}$). Although verified to $\sim 10^{-7}$ against the exact analytical Jacobian under nominal per-unit scaling, extreme ill-conditioned parameter combinations should always be cross-checked with time-domain simulation and the Python benchmark suite.
+
+## Quick Start
+
+### 1. Instant Offline Browser Launch (Zero Dependencies)
+
+Double-click [`dist/weak-grid-lab-standalone.html`](dist/weak-grid-lab-standalone.html) in Chrome / Edge / Firefox — no server or internet required.
+
+### 2. Automated Verification (Python + Browser/Node JS) & Benchmarks
+
+```bash
+# 1) Python physics, dual-GFM, participation, benchmark & JSON roundtrip tests (10 tests)
+python -m unittest discover -s python/tests -v
+
+# 2) Browser/Node JavaScript engine tests (23 tests: 18-point Python-vs-JS golden check,
+#    LVRT warning-banner trigger flags, synthetic inertia, 2D heatmap & JSON roundtrip)
+node web/tests/test_web_engine.js
+# Or open web/tests/runner.html directly in any browser!
+
+# 3) Sun 2011 / Wen 2015 / Kundur 1994 benchmarks + analytical Jacobian + cross-architecture matrix
+PYTHONPATH=python python -m weak_grid_lab.cli benchmark
+
+# 4) Reproduce a browser-exported Case JSON directly in Python
+PYTHONPATH=python python -m weak_grid_lab.cli run-case examples/weak_grid_pll_sso.json
+
+# 5) Rebuild the single-file offline HTML bundle from web/
+PYTHONPATH=python python -m weak_grid_lab.bundle
+```
+
+GitHub Actions workflows are included for automated Python + Node.js CI (`.github/workflows/ci.yml`) and automatic GitHub Pages deployment of `web/` (`.github/workflows/pages.yml`). See [CHANGELOG.md](CHANGELOG.md) for release notes.
+
+## License
+
+MIT License — see [LICENSE](LICENSE).

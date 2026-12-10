@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WeakGrid-GFM Lab — 弱电网与构网型逆变器（GFM/VSG）交互式失稳实验室</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<div class="app-shell">
+  <!-- Top Control Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">VSG</div>
+      <div>
+        <div class="brand-title" data-i18n="title">弱电网与构网型逆变器（GFM / VSG）交互式失稳实验室</div>
+        <div class="brand-sub">dq-EMT 10 kHz RK4 Solver · SRF-PLL vs Dynamic Virtual Admittance VSG · GNC / Bode / s-Plane</div>
+      </div>
+    </div>
+
+    <div class="topbar-controls">
+      <div class="segmented" id="viewModeSeg" title="Inverter Comparison Mode">
+        <button data-val="twin" class="active" data-i18n="mode_twin">双机对比 GFL vs GFM</button>
+        <button data-val="gfl">GFL</button>
+        <button data-val="gfm">GFM / VSG</button>
+      </div>
+
+      <button class="btn btn-primary" id="btnPlayPause">⏸ <span data-i18n="pause">暂停</span></button>
+      <button class="btn" id="btnReset">↻ <span data-i18n="reset">重置平衡</span></button>
+
+      <div class="segmented" id="speedSeg" title="Simulation Speed">
+        <button data-val="0.25">0.25×</button>
+        <button data-val="0.5" class="active">0.5×</button>
+        <button data-val="1.0">1.0×</button>
+      </div>
+
+      <div class="sim-clock" id="simClock">t = 0.00 s</div>
+
+      <button class="btn" id="btnExportCSV" title="Export Oscilloscope Data">CSV</button>
+      <button class="btn" id="btnExportJSON" title="Export Reproducible Case JSON" data-i18n="export_json">导出工况</button>
+      <button class="btn" id="btnImportJSON" title="Import Case JSON" data-i18n="import_json">导入工况</button>
+      <input type="file" id="fileImportJSON" accept=".json,application/json" style="display:none" />
+      <button class="btn" id="btnTheory" data-i18n="theory_btn">方程与适用域</button>
+      <button class="btn" id="btnLang">EN</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <!-- Left Parameter & Disturbance Workbench -->
+    <aside class="sidebar">
+      <!-- Presets -->
+      <section class="panel-section">
+        <div class="section-hdr">
+          <span><span class="dot dot-gfm"></span><span data-i18n="sec_presets">典型失稳与故障场景</span></span>
+        </div>
+        <select id="presetSelect" class="preset-select"></select>
+        <div id="presetDesc" class="preset-desc"></div>
+      </section>
+
+      <!-- One-Click Disturbance Injectors -->
+      <section class="panel-section">
+        <div class="section-hdr">
+          <span><span class="dot dot-fault"></span><span data-i18n="sec_disturb">一键扰动与故障注入</span></span>
+        </div>
+        <div class="fault-grid">
+          <button class="btn btn-danger" id="btnFaultSag" data-i18n="ev_sag">⚡ 深度短路 LVRT</button>
+          <button class="btn btn-amber" id="btnFaultPhase" data-i18n="ev_phase">📐 相位跳变 -35°</button>
+          <button class="btn btn-primary" id="btnFaultFreq" data-i18n="ev_freq">📉 频率跌落 -0.5Hz</button>
+          <button class="btn" id="btnFaultPstep" data-i18n="ev_pstep">📈 功率阶跃 +0.2</button>
+          <button class="btn btn-danger span2" id="btnFaultScrDrop" data-i18n="ev_scr">🔌 N-1 线路跳闸 (SCR 骤降至 1.4)</button>
+        </div>
+      </section>
+
+      <!-- Weak Grid Parameters -->
+      <section class="panel-section">
+        <div class="section-hdr">
+          <span><span class="dot dot-grid"></span><span data-i18n="sec_grid">交流弱电网参数</span></span>
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span data-i18n="lbl_scr">短路比 SCR</span><span class="ctrl-val" id="val_scr">4.00</span></div>
+          <input type="range" class="slider-grid" id="sl_scr" min="1.15" max="15.0" step="0.05" value="4.0" />
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span data-i18n="lbl_xr">电网阻抗比 X/R</span><span class="ctrl-val" id="val_xr">7.0</span></div>
+          <input type="range" class="slider-grid" id="sl_xr" min="1.5" max="20.0" step="0.5" value="7.0" />
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span data-i18n="lbl_pref">有功功率指令 P_ref (pu)</span><span class="ctrl-val" id="val_pref">0.80</span></div>
+          <input type="range" class="slider-grid" id="sl_pref" min="0.10" max="1.05" step="0.02" value="0.80" />
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span data-i18n="lbl_qref">无功功率指令 Q_ref (pu)</span><span class="ctrl-val" id="val_qref">0.00</span></div>
+          <input type="range" class="slider-grid" id="sl_qref" min="-0.35" max="0.35" step="0.02" value="0.00" />
+        </div>
+      </section>
+
+      <!-- GFM Control Parameters (Supports 2 Distinct Architectures) -->
+      <section class="panel-section">
+        <div class="section-hdr">
+          <span><span class="dot dot-gfm"></span><span data-i18n="sec_gfm">构网型 GFM 控制架构</span></span>
+        </div>
+        <div class="segmented" id="gfmVariantSeg" style="width:100%;margin-bottom:8px;">
+          <button data-val="vsg_va" class="active" style="flex:1" data-i18n="var_vsg">VSG 虚拟导纳</button>
+          <button data-val="droop_dvc" style="flex:1" data-i18n="var_droop">P-f 下垂直控</button>
+        </div>
+        <div class="ctrl-row" id="row_j">
+          <div class="ctrl-label"><span data-i18n="lbl_j">虚拟惯量 J = 2H (s)</span><span class="ctrl-val" id="val_j">6.0 s</span></div>
+          <input type="range" id="sl_j" min="0.5" max="20.0" step="0.5" value="6.0" />
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span data-i18n="lbl_d">虚拟阻尼系数 D (pu)</span><span class="ctrl-val" id="val_d">20.0</span></div>
+          <input type="range" id="sl_d" min="0.5" max="60.0" step="0.5" value="20.0" />
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span data-i18n="lbl_xv">虚拟同步电抗 X_v (pu)</span><span class="ctrl-val" id="val_xv">0.15</span></div>
+          <input type="range" id="sl_xv" min="0.04" max="0.35" step="0.01" value="0.15" />
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span data-i18n="lbl_kq">Q-V 下垂系数 k_q</span><span class="ctrl-val" id="val_kq">0.08</span></div>
+          <input type="range" id="sl_kq" min="0.0" max="0.18" step="0.01" value="0.08" />
+        </div>
+        <label class="toggle-row">
+          <span data-i18n="lbl_vilvrt">自适应虚拟阻抗 LVRT 限流</span>
+          <input type="checkbox" id="chk_vilvrt" checked />
+        </label>
+        <label class="toggle-row">
+          <span data-i18n="lbl_pfreeze">故障期有功降载防功角失步</span>
+          <input type="checkbox" id="chk_pfreeze" checked />
+        </label>
+      </section>
+
+      <!-- GFL Control Parameters -->
+      <section class="panel-section">
+        <div class="section-hdr">
+          <span><span class="dot dot-gfl"></span><span data-i18n="sec_gfl">跟网型 GFL (SRF-PLL) 控制</span></span>
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span data-i18n="lbl_fpll">锁相环带宽 f_PLL (Hz)</span><span class="ctrl-val" id="val_fpll">15.0 Hz</span></div>
+          <input type="range" class="slider-gfl" id="sl_fpll" min="3.0" max="55.0" step="0.5" value="15.0" />
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span data-i18n="lbl_zpll">PLL 阻尼比 ζ_PLL</span><span class="ctrl-val" id="val_zpll">0.71</span></div>
+          <input type="range" class="slider-gfl" id="sl_zpll" min="0.30" max="1.40" step="0.05" value="0.707" />
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span data-i18n="lbl_kff">电压前馈系数 k_ff</span><span class="ctrl-val" id="val_kff">0.20</span></div>
+          <input type="range" class="slider-gfl" id="sl_kff" min="0.0" max="0.90" step="0.05" value="0.20" />
+        </div>
+        <label class="toggle-row">
+          <span data-i18n="lbl_gfllvrt">LVRT 无功电流优先支撑</span>
+          <input type="checkbox" id="chk_gfllvrt" checked />
+        </label>
+      </section>
+    </aside>
+
+    <!-- Main Telemetry & Multi-Instrument Visualization Stage -->
+    <main class="stage">
+      <!-- Dual Telemetry KPI Strip -->
+      <section class="kpi-strip">
+        <div class="kpi-card gfm-card" id="kpiCardGFM">
+          <div class="kpi-head">
+            <div class="kpi-title"><span style="color:var(--gfm)">●</span> <span id="kpiGFMTitle">GFM / VSG</span></div>
+            <div><span class="badge badge-stable" id="badgeGFM">STABLE</span></div>
+          </div>
+          <div class="kpi-metrics">
+            <div class="metric"><span class="metric-k">f (Hz)</span><span class="metric-v" id="m_gfm_f">50.00</span></div>
+            <div class="metric"><span class="metric-k">δ (°)</span><span class="metric-v" id="m_gfm_d">18.2°</span></div>
+            <div class="metric"><span class="metric-k">P / Vp</span><span class="metric-v" id="m_gfm_pv">0.80 / 1.00</span></div>
+            <div class="metric"><span class="metric-k">PM (GNC)</span><span class="metric-v" id="m_gfm_pm">+26.4°</span></div>
+            <div class="metric"><span class="metric-k" data-i18n="kpi_mode">主导模态</span><span class="metric-v" id="m_gfm_mode">2.1Hz ζ=0.18</span></div>
+          </div>
+        </div>
+
+        <div class="kpi-card gfl-card" id="kpiCardGFL">
+          <div class="kpi-head">
+            <div class="kpi-title"><span style="color:var(--gfl)">●</span> GFL (SRF-PLL)</div>
+            <div><span class="badge badge-stable" id="badgeGFL">STABLE</span></div>
+          </div>
+          <div class="kpi-metrics">
+            <div class="metric"><span class="metric-k">f (Hz)</span><span class="metric-v" id="m_gfl_f">50.00</span></div>
+            <div class="metric"><span class="metric-k">δ (°)</span><span class="metric-v" id="m_gfl_d">12.1°</span></div>
+            <div class="metric"><span class="metric-k">P / Vp</span><span class="metric-v" id="m_gfl_pv">0.80 / 1.00</span></div>
+            <div class="metric"><span class="metric-k">PM (GNC)</span><span class="metric-v" id="m_gfl_pm">+42.0°</span></div>
+            <div class="metric"><span class="metric-k" data-i18n="kpi_mode">主导模态</span><span class="metric-v" id="m_gfl_mode">22Hz ζ=0.35</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Runtime Large-Signal / LVRT / Saturation Warning Banner -->
+      <div class="warning-banner" id="largeSignalBanner" role="alert">
+        <span id="largeSignalText">⚠ 当前处于 LVRT / 限幅大信号暂态：小信号阻抗判据（GNC / Bode）与 s 平面特征值在此期间不成立，请以时域示波器与相轨迹为准。</span>
+        <span class="warn-tags" id="largeSignalTags">LVRT</span>
+      </div>
+
+      <!-- 4-Instrument Canvas Grid -->
+      <section class="instrument-grid">
+        <!-- Instrument 1: Real-Time Oscilloscope -->
+        <div class="instrument-card">
+          <div class="instrument-bar">
+            <span class="instrument-name" data-i18n="inst_scope">实时数字示波器 (10 kHz RK4)</span>
+            <div class="segmented" id="scopeModeSeg">
+              <button data-val="dq" class="active" data-i18n="tab_dq">dq 频率/功率/电压</button>
+              <button data-val="abc" data-i18n="tab_abc">三相瞬时 abc EMT</button>
+            </div>
+          </div>
+          <div class="canvas-wrap"><canvas id="cvScope"></canvas></div>
+        </div>
+
+        <!-- Instrument 2: Impedance Stability Analyzer -->
+        <div class="instrument-card">
+          <div class="instrument-bar">
+            <span class="instrument-name" data-i18n="inst_stab">小信号阻抗稳定性分析仪</span>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <div class="segmented" id="heatmapKindSeg" style="display:none">
+                <button data-val="gfl_scr_pll" class="active">GFL: SCR×PLL</button>
+                <button data-val="gfm_map">GFM 相图</button>
+              </div>
+              <div class="segmented" id="stabTabSeg">
+                <button data-val="nyquist" class="active" data-i18n="tab_nyq">奈奎斯特</button>
+                <button data-val="bode" data-i18n="tab_bode">波特图</button>
+                <button data-val="poles" data-i18n="tab_poles">极点/参与</button>
+                <button data-val="heatmap" data-i18n="tab_heatmap">稳定域相图</button>
+              </div>
+            </div>
+          </div>
+          <div class="canvas-wrap"><canvas id="cvStability"></canvas></div>
+        </div>
+
+        <!-- Instrument 3: Power-Angle Phase Portrait & P-delta -->
+        <div class="instrument-card">
+          <div class="instrument-bar">
+            <span class="instrument-name" data-i18n="inst_phase">功角动态轨迹与静态极限</span>
+            <div class="segmented" id="portraitSeg">
+              <button data-val="phase" class="active" data-i18n="tab_portrait">相轨迹 δ-Δf</button>
+              <button data-val="pdelta" data-i18n="tab_pdelta">功角曲线 P-δ</button>
+            </div>
+          </div>
+          <div class="canvas-wrap"><canvas id="cvPortrait"></canvas></div>
+        </div>
+
+        <!-- Instrument 4: Rotating Phasor Diagram -->
+        <div class="instrument-card">
+          <div class="instrument-bar">
+            <span class="instrument-name" data-i18n="inst_phasor">同步旋转相量图 (D-Q 帧)</span>
+            <span style="font-family:var(--mono);font-size:10.5px;color:var(--text-dim)" id="phasorHint">I_max=1.2pu · LVRT=0.9pu</span>
+          </div>
+          <div class="canvas-wrap"><canvas id="cvPhasor"></canvas></div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- Physics & Control Theory Reference Modal -->
+<div class="modal-backdrop" id="theoryModal">
+  <div class="modal-card">
+    <div class="modal-hdr">
+      <h3 data-i18n="modal_title">电气内核数学模型与稳定性判据</h3>
+      <button class="btn" id="btnCloseModal">✕</button>
+    </div>
+    <h4>1. 弱电网与 LCL 滤波电磁暂态（全局同步 D-Q 坐标系，标幺值 pu）</h4>
+    <div class="eq-box">|Z_g| = 1 / SCR,   R_g = |Z_g| / sqrt(1 + (X/R)²),   X_g = R_g · (X/R)
+(L_f/ω_b) di_f/dt = v_i - v_p - (R_f + j L_f) i_f
+(C_f/ω_b) dv_c/dt = (i_f - i_g) - j C_f v_c,   v_p = v_c + R_d (i_f - i_g)
+(X_g/ω_b) di_g/dt = v_p - v_g - (R_g + j X_g) i_g</div>
+
+    <h4>2. 双构网型控制架构（验证结论不依赖单一模型）</h4>
+    <ul>
+      <li><strong>架构 A — 动态虚拟导纳 VSG（<code>vsg_va</code>，14 阶）</strong>：外环摇摆方程（虚拟惯量 J 与阻尼 D）+ 动态虚拟定子导纳（全频段无源）+ 内环 dq 电流 PI 与自适应虚拟阻抗 / 圆形电流限幅。</li>
+      <li><strong>架构 B — P-f/Q-V 下垂直控 GFM（<code>droop_dvc</code>，11 阶）</strong>：一阶有功滤波下垂（<code>Δω = (P_ref - P_f)/D</code>，无显式转子惯量状态）+ 无内环电流 PI 直接电压源调制 + 高通暂态主动阻尼 + 门槛虚拟阻抗（TVI）故障限流。</li>
+    </ul>
+    <div class="eq-box">[vsg_va]    J·d(Δω)/dt = P_ref - P_e - D·Δω,   (X_v/ω_b) di_v/dt = E - v_p - (R_v + jωX_v)i_v
+[droop_dvc] τ_p·dP_f/dt = P_e - P_f,   Δω = (P_ref - P_f)/D,   v_i = E - Z_tvi·i_f - R_ad(i_f - i_f,lpf)</div>
+
+    <h4>3. 跟网型逆变器（GFL：SRF-PLL + dq 电流控制 + 无功优先 LVRT）</h4>
+    <div class="eq-box">SRF-PLL：Δω_pll = (k_p,pll · v_pq + ∫ k_i,pll · v_pq dt) / ω_b
+低电压穿越 (V_p &lt; 0.9 pu)：i_q,cmd = -min(I_max, K_q (0.9 - V_p)),  |i_d,cmd| ≤ sqrt(I_max² - i_q²)</div>
+
+    <h4>4. 外部文献基准校验（运行 <code>python -m weak_grid_lab.cli benchmark</code> 可复现）</h4>
+    <ul>
+      <li><strong>Sun (2011) / Wen et al. (2015) IEEE TPEL 解析 dq 阻抗判据</strong>：独立闭式频域阻抗模型求得的 GFL 临界短路比 <code>SCR_crit</code> 与本工具 15 阶非线性 ODE 特征值误差 <strong>&lt; 0.95%</strong>（如 <code>f_PLL=20Hz, X/R=8</code>：解析 <code>2.966</code> vs ODE <code>2.945</code>，振荡频率 <code>30.39 Hz</code> vs <code>30.33 Hz</code>）。</li>
+      <li><strong>Kundur (1994, Ch. 12) 二阶摇摆方程解析模态</strong>：VSG 主导机电振荡频率在 <code>SCR=1.5~8.0</code> 范围内与 14 阶模型吻合度 <strong>&lt; 1.5%</strong>。</li>
+    </ul>
+
+    <h4>5. 适用域与数学边界声明（Scope of Validity）</h4>
+    <ul>
+      <li><strong>局部指标 vs. 全局稳定</strong>：对于不稳定工况（<code>max Re(λ) &gt; 0</code>），线性化所围绕的平衡点并非吸引子，s 平面极点与 GNC 判据仅提供<strong>局部小信号失稳判据</strong>；大扰动功角逃逸、非线性极限环与吸引域边界须结合时域轨迹与 <code>P-δ</code> / <code>δ-Δf</code> 相图共同判断。</li>
+      <li><strong>非光滑与饱和工况不适用小信号判据</strong>：小信号阻抗（GNC / Bode）与特征值均假设系统处于未饱和的光滑稳态；在深度 LVRT 电压跌落、触发 <code>I_max / V_max</code> 硬件限幅或自适应虚拟阻抗期间，小信号线性判据<strong>不成立</strong>（界面会自动弹出黄色警示条提示）。</li>
+      <li><strong>数值雅可比精度说明</strong>：实时线性化采用中心差分（<code>ε = 1e-6</code>）而非手写全系统解析雅可比。对 <code>droop_dvc</code> 的完整 11×11 闭式解析雅可比对比验证表明：矩阵元素最大误差 <code>4.8×10⁻⁷</code>，特征值最大误差 <code>1.1×10⁻⁷</code>；在极端病态参数下若状态量纲悬殊，仍建议以时域仿真与 Python 基准双重复核。</li>
+    </ul>
+  </div>
+</div>
+
+<script src="js/math_linalg.js"></script>
+<script src="js/physics_engine.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,4829 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WeakGrid-GFM Lab — 弱电网与构网型逆变器（GFM/VSG）交互式失稳实验室</title>
+  <style>
+:root {
+  --bg-root: #070b11;
+  --bg-panel: #0d1420;
+  --bg-elevated: #131d2e;
+  --bg-hover: #1b283f;
+  --border: #1e2d44;
+  --border-hi: #334155;
+  --text: #e2e8f0;
+  --text-muted: #94a3b8;
+  --text-dim: #64748b;
+  --gfm: #38bdf8;
+  --gfm-bg: rgba(56, 189, 248, 0.12);
+  --gfl: #fb923c;
+  --gfl-bg: rgba(251, 146, 60, 0.12);
+  --ok: #10b981;
+  --ok-bg: rgba(16, 185, 129, 0.14);
+  --warn: #facc15;
+  --warn-bg: rgba(250, 204, 21, 0.14);
+  --danger: #f43f5e;
+  --danger-bg: rgba(244, 63, 94, 0.15);
+  --mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  height: 100%;
+  background: var(--bg-root);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 13px;
+  line-height: 1.4;
+  overflow: hidden;
+}
+
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+/* Top Header Bar */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand-mark {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: linear-gradient(135deg, #0284c7, #38bdf8);
+  display: grid;
+  place-items: center;
+  font-family: var(--mono);
+  font-weight: 800;
+  font-size: 13px;
+  color: #031525;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.35);
+}
+
+.brand-title {
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: 0.2px;
+}
+
+.brand-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-family: var(--mono);
+}
+
+.topbar-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.segmented {
+  display: inline-flex;
+  background: var(--bg-root);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 2px;
+}
+
+.segmented button {
+  background: transparent;
+  color: var(--text-muted);
+  border: none;
+  padding: 4px 9px;
+  font-size: 11.5px;
+  font-weight: 600;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.segmented button:hover {
+  color: var(--text);
+}
+
+.segmented button.active {
+  background: var(--bg-elevated);
+  color: var(--text);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--bg-elevated);
+  color: var(--text);
+  border: 1px solid var(--border-hi);
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.btn:hover {
+  background: var(--bg-hover);
+  border-color: #475569;
+}
+
+.btn-primary {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #7dd3fc;
+}
+
+.btn-primary:hover {
+  background: rgba(56, 189, 248, 0.28);
+}
+
+.btn-danger {
+  background: var(--danger-bg);
+  border-color: rgba(244, 63, 94, 0.55);
+  color: #fda4af;
+}
+
+.btn-danger:hover {
+  background: rgba(244, 63, 94, 0.28);
+}
+
+.btn-amber {
+  background: var(--gfl-bg);
+  border-color: rgba(251, 146, 60, 0.5);
+  color: #fdba74;
+}
+
+.btn-amber:hover {
+  background: rgba(251, 146, 60, 0.24);
+}
+
+.sim-clock {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  padding: 4px 8px;
+  border-radius: 5px;
+  background: var(--bg-root);
+  border: 1px solid var(--border);
+  color: var(--gfm);
+  min-width: 82px;
+  text-align: center;
+}
+
+/* Main Workspace */
+.workspace {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+/* Left Sidebar Workbench */
+.sidebar {
+  width: 312px;
+  flex-shrink: 0;
+  background: var(--bg-panel);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+  padding: 10px 12px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sidebar::-webkit-scrollbar {
+  width: 6px;
+}
+
+.sidebar::-webkit-scrollbar-thumb {
+  background: #233249;
+  border-radius: 3px;
+}
+
+.panel-section {
+  background: rgba(7, 11, 17, 0.55);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 9px 10px;
+}
+
+.section-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.section-hdr .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+  margin-right: 6px;
+}
+
+.dot-grid { background: var(--ok); }
+.dot-gfm { background: var(--gfm); }
+.dot-gfl { background: var(--gfl); }
+.dot-fault { background: var(--danger); }
+
+.preset-select {
+  width: 100%;
+  background: var(--bg-elevated);
+  color: var(--text);
+  border: 1px solid var(--border-hi);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.preset-desc {
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.45;
+  background: rgba(56, 189, 248, 0.06);
+  border-left: 2px solid var(--gfm);
+  padding: 5px 7px;
+  border-radius: 0 4px 4px 0;
+}
+
+.fault-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.fault-grid .btn {
+  justify-content: center;
+  padding: 6px 6px;
+  font-size: 11px;
+}
+
+.fault-grid .span2 {
+  grid-column: span 2;
+}
+
+.ctrl-row {
+  margin-bottom: 8px;
+}
+
+.ctrl-row:last-child {
+  margin-bottom: 0;
+}
+
+.ctrl-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 11.5px;
+  margin-bottom: 3px;
+}
+
+.ctrl-label span:first-child {
+  color: var(--text);
+}
+
+.ctrl-val {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #e2e8f0;
+}
+
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  background: #1e293b;
+  border-radius: 3px;
+  outline: none;
+  cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #e2e8f0;
+  border: 2px solid #0ea5e9;
+  cursor: pointer;
+  transition: transform 0.1s;
+}
+
+input[type="range"].slider-gfl::-webkit-slider-thumb {
+  border-color: var(--gfl);
+}
+
+input[type="range"].slider-grid::-webkit-slider-thumb {
+  border-color: var(--ok);
+}
+
+input[type="range"]::-webkit-slider-thumb:hover {
+  transform: scale(1.18);
+}
+
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  padding-top: 4px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.toggle-row input[type="checkbox"] {
+  accent-color: var(--gfm);
+  width: 14px;
+  height: 14px;
+  cursor: pointer;
+}
+
+/* Main Right Stage */
+.stage {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 10px 10px;
+  gap: 8px;
+  overflow: hidden;
+}
+
+/* Telemetry KPI Strip */
+.kpi-strip {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* Large-Signal / LVRT / Saturation Scope-of-Validity Warning Banner */
+.warning-banner {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 12px;
+  border-radius: 7px;
+  background: rgba(250, 204, 21, 0.14);
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  color: #fde047;
+  font-size: 11.5px;
+  font-weight: 600;
+  flex-shrink: 0;
+  animation: pulseWarn 1.6s ease-in-out infinite;
+}
+
+.warning-banner.active {
+  display: flex;
+}
+
+.warning-banner .warn-tags {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  background: rgba(244, 63, 94, 0.22);
+  border: 1px solid rgba(244, 63, 94, 0.5);
+  color: #fda4af;
+  padding: 1.5px 7px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+@keyframes pulseWarn {
+  0%, 100% { border-color: rgba(250, 204, 21, 0.45); }
+  50% { border-color: rgba(250, 204, 21, 0.92); }
+}
+
+.kpi-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 11px;
+  border-radius: 8px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+}
+
+.kpi-card.gfm-card {
+  border-left: 3px solid var(--gfm);
+}
+
+.kpi-card.gfl-card {
+  border-left: 3px solid var(--gfl);
+}
+
+.kpi-head {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 122px;
+}
+
+.kpi-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.badge {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1.5px 6px;
+  border-radius: 4px;
+  letter-spacing: 0.4px;
+}
+
+.badge-stable { background: var(--ok-bg); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.35); }
+.badge-marginal { background: var(--warn-bg); color: #fde047; border: 1px solid rgba(250, 204, 21, 0.4); }
+.badge-unstable { background: var(--danger-bg); color: #fb7185; border: 1px solid rgba(244, 63, 94, 0.5); }
+
+.kpi-metrics {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.metric {
+  display: flex;
+  flex-direction: column;
+}
+
+.metric-k {
+  font-size: 10px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+}
+
+.metric-v {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+/* 4-Instrument Canvas Grid */
+.instrument-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1.38fr 1fr;
+  grid-template-rows: 1.25fr 1fr;
+  gap: 8px;
+}
+
+.instrument-card {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.instrument-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(19, 29, 46, 0.55);
+  flex-shrink: 0;
+}
+
+.instrument-bar .segmented button {
+  white-space: nowrap;
+  padding: 3px 7px;
+  font-size: 11px;
+}
+
+.instrument-name {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.canvas-wrap {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+
+.canvas-wrap canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Modal Drawer for Physics Reference */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.78);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  padding: 20px;
+}
+
+.modal-backdrop.open {
+  display: flex;
+}
+
+.modal-card {
+  width: min(760px, 95vw);
+  max-height: 86vh;
+  overflow-y: auto;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-hi);
+  border-radius: 10px;
+  padding: 18px 20px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+}
+
+.modal-hdr {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+}
+
+.modal-card h3 {
+  font-size: 15px;
+  color: var(--gfm);
+}
+
+.modal-card h4 {
+  font-size: 12.5px;
+  color: #e2e8f0;
+  margin: 12px 0 5px;
+}
+
+.modal-card p, .modal-card li {
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+
+.modal-card ul {
+  padding-left: 18px;
+}
+
+.eq-box {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  background: var(--bg-root);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 10px;
+  color: #bae6fd;
+  margin: 6px 0;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 1120px) {
+  html, body { overflow: auto; }
+  .app-shell { height: auto; min-height: 100vh; }
+  .workspace { flex-direction: column; }
+  .sidebar { width: 100%; border-right: none; border-bottom: 1px solid var(--border); }
+  .kpi-strip { grid-template-columns: 1fr; }
+  .instrument-grid {
+    grid-template-columns: 1fr;
+    grid-template-rows: 340px 280px 260px 260px;
+  }
+}
+
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <!-- Top Control Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">VSG</div>
+      <div>
+        <div class="brand-title" data-i18n="title">弱电网与构网型逆变器（GFM / VSG）交互式失稳实验室</div>
+        <div class="brand-sub">dq-EMT 10 kHz RK4 Solver · SRF-PLL vs Dynamic Virtual Admittance VSG · GNC / Bode / s-Plane</div>
+      </div>
+    </div>
+
+    <div class="topbar-controls">
+      <div class="segmented" id="viewModeSeg" title="Inverter Comparison Mode">
+        <button data-val="twin" class="active" data-i18n="mode_twin">双机对比 GFL vs GFM</button>
+        <button data-val="gfl">GFL</button>
+        <button data-val="gfm">GFM / VSG</button>
+      </div>
+
+      <button class="btn btn-primary" id="btnPlayPause">⏸ <span data-i18n="pause">暂停</span></button>
+      <button class="btn" id="btnReset">↻ <span data-i18n="reset">重置平衡</span></button>
+
+      <div class="segmented" id="speedSeg" title="Simulation Speed">
+        <button data-val="0.25">0.25×</button>
+        <button data-val="0.5" class="active">0.5×</button>
+        <button data-val="1.0">1.0×</button>
+      </div>
+
+      <div class="sim-clock" id="simClock">t = 0.00 s</div>
+
+      <button class="btn" id="btnExportCSV" title="Export Oscilloscope Data">CSV</button>
+      <button class="btn" id="btnExportJSON" title="Export Reproducible Case JSON" data-i18n="export_json">导出工况</button>
+      <button class="btn" id="btnImportJSON" title="Import Case JSON" data-i18n="import_json">导入工况</button>
+      <input type="file" id="fileImportJSON" accept=".json,application/json" style="display:none" />
+      <button class="btn" id="btnTheory" data-i18n="theory_btn">方程与适用域</button>
+      <button class="btn" id="btnLang">EN</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <!-- Left Parameter & Disturbance Workbench -->
+    <aside class="sidebar">
+      <!-- Presets -->
+      <section class="panel-section">
+        <div class="section-hdr">
+          <span><span class="dot dot-gfm"></span><span data-i18n="sec_presets">典型失稳与故障场景</span></span>
+        </div>
+        <select id="presetSelect" class="preset-select"></select>
+        <div id="presetDesc" class="preset-desc"></div>
+      </section>
+
+      <!-- One-Click Disturbance Injectors -->
+      <section class="panel-section">
+        <div class="section-hdr">
+          <span><span class="dot dot-fault"></span><span data-i18n="sec_disturb">一键扰动与故障注入</span></span>
+        </div>
+        <div class="fault-grid">
+          <button class="btn btn-danger" id="btnFaultSag" data-i18n="ev_sag">⚡ 深度短路 LVRT</button>
+          <button class="btn btn-amber" id="btnFaultPhase" data-i18n="ev_phase">📐 相位跳变 -35°</button>
+          <button class="btn btn-primary" id="btnFaultFreq" data-i18n="ev_freq">📉 频率跌落 -0.5Hz</button>
+          <button class="btn" id="btnFaultPstep" data-i18n="ev_pstep">📈 功率阶跃 +0.2</button>
+          <button class="btn btn-danger span2" id="btnFaultScrDrop" data-i18n="ev_scr">🔌 N-1 线路跳闸 (SCR 骤降至 1.4)</button>
+        </div>
+      </section>
+
+      <!-- Weak Grid Parameters -->
+      <section class="panel-section">
+        <div class="section-hdr">
+          <span><span class="dot dot-grid"></span><span data-i18n="sec_grid">交流弱电网参数</span></span>
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span data-i18n="lbl_scr">短路比 SCR</span><span class="ctrl-val" id="val_scr">4.00</span></div>
+          <input type="range" class="slider-grid" id="sl_scr" min="1.15" max="15.0" step="0.05" value="4.0" />
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span data-i18n="lbl_xr">电网阻抗比 X/R</span><span class="ctrl-val" id="val_xr">7.0</span></div>
+          <input type="range" class="slider-grid" id="sl_xr" min="1.5" max="20.0" step="0.5" value="7.0" />
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span data-i18n="lbl_pref">有功功率指令 P_ref (pu)</span><span class="ctrl-val" id="val_pref">0.80</span></div>
+          <input type="range" class="slider-grid" id="sl_pref" min="0.10" max="1.05" step="0.02" value="0.80" />
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span data-i18n="lbl_qref">无功功率指令 Q_ref (pu)</span><span class="ctrl-val" id="val_qref">0.00</span></div>
+          <input type="range" class="slider-grid" id="sl_qref" min="-0.35" max="0.35" step="0.02" value="0.00" />
+        </div>
+      </section>
+
+      <!-- GFM Control Parameters (Supports 2 Distinct Architectures) -->
+      <section class="panel-section">
+        <div class="section-hdr">
+          <span><span class="dot dot-gfm"></span><span data-i18n="sec_gfm">构网型 GFM 控制架构</span></span>
+        </div>
+        <div class="segmented" id="gfmVariantSeg" style="width:100%;margin-bottom:8px;">
+          <button data-val="vsg_va" class="active" style="flex:1" data-i18n="var_vsg">VSG 虚拟导纳</button>
+          <button data-val="droop_dvc" style="flex:1" data-i18n="var_droop">P-f 下垂直控</button>
+        </div>
+        <div class="ctrl-row" id="row_j">
+          <div class="ctrl-label"><span data-i18n="lbl_j">虚拟惯量 J = 2H (s)</span><span class="ctrl-val" id="val_j">6.0 s</span></div>
+          <input type="range" id="sl_j" min="0.5" max="20.0" step="0.5" value="6.0" />
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span data-i18n="lbl_d">虚拟阻尼系数 D (pu)</span><span class="ctrl-val" id="val_d">20.0</span></div>
+          <input type="range" id="sl_d" min="0.5" max="60.0" step="0.5" value="20.0" />
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span data-i18n="lbl_xv">虚拟同步电抗 X_v (pu)</span><span class="ctrl-val" id="val_xv">0.15</span></div>
+          <input type="range" id="sl_xv" min="0.04" max="0.35" step="0.01" value="0.15" />
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span data-i18n="lbl_kq">Q-V 下垂系数 k_q</span><span class="ctrl-val" id="val_kq">0.08</span></div>
+          <input type="range" id="sl_kq" min="0.0" max="0.18" step="0.01" value="0.08" />
+        </div>
+        <label class="toggle-row">
+          <span data-i18n="lbl_vilvrt">自适应虚拟阻抗 LVRT 限流</span>
+          <input type="checkbox" id="chk_vilvrt" checked />
+        </label>
+        <label class="toggle-row">
+          <span data-i18n="lbl_pfreeze">故障期有功降载防功角失步</span>
+          <input type="checkbox" id="chk_pfreeze" checked />
+        </label>
+      </section>
+
+      <!-- GFL Control Parameters -->
+      <section class="panel-section">
+        <div class="section-hdr">
+          <span><span class="dot dot-gfl"></span><span data-i18n="sec_gfl">跟网型 GFL (SRF-PLL) 控制</span></span>
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span data-i18n="lbl_fpll">锁相环带宽 f_PLL (Hz)</span><span class="ctrl-val" id="val_fpll">15.0 Hz</span></div>
+          <input type="range" class="slider-gfl" id="sl_fpll" min="3.0" max="55.0" step="0.5" value="15.0" />
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span data-i18n="lbl_zpll">PLL 阻尼比 ζ_PLL</span><span class="ctrl-val" id="val_zpll">0.71</span></div>
+          <input type="range" class="slider-gfl" id="sl_zpll" min="0.30" max="1.40" step="0.05" value="0.707" />
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span data-i18n="lbl_kff">电压前馈系数 k_ff</span><span class="ctrl-val" id="val_kff">0.20</span></div>
+          <input type="range" class="slider-gfl" id="sl_kff" min="0.0" max="0.90" step="0.05" value="0.20" />
+        </div>
+        <label class="toggle-row">
+          <span data-i18n="lbl_gfllvrt">LVRT 无功电流优先支撑</span>
+          <input type="checkbox" id="chk_gfllvrt" checked />
+        </label>
+      </section>
+    </aside>
+
+    <!-- Main Telemetry & Multi-Instrument Visualization Stage -->
+    <main class="stage">
+      <!-- Dual Telemetry KPI Strip -->
+      <section class="kpi-strip">
+        <div class="kpi-card gfm-card" id="kpiCardGFM">
+          <div class="kpi-head">
+            <div class="kpi-title"><span style="color:var(--gfm)">●</span> <span id="kpiGFMTitle">GFM / VSG</span></div>
+            <div><span class="badge badge-stable" id="badgeGFM">STABLE</span></div>
+          </div>
+          <div class="kpi-metrics">
+            <div class="metric"><span class="metric-k">f (Hz)</span><span class="metric-v" id="m_gfm_f">50.00</span></div>
+            <div class="metric"><span class="metric-k">δ (°)</span><span class="metric-v" id="m_gfm_d">18.2°</span></div>
+            <div class="metric"><span class="metric-k">P / Vp</span><span class="metric-v" id="m_gfm_pv">0.80 / 1.00</span></div>
+            <div class="metric"><span class="metric-k">PM (GNC)</span><span class="metric-v" id="m_gfm_pm">+26.4°</span></div>
+            <div class="metric"><span class="metric-k" data-i18n="kpi_mode">主导模态</span><span class="metric-v" id="m_gfm_mode">2.1Hz ζ=0.18</span></div>
+          </div>
+        </div>
+
+        <div class="kpi-card gfl-card" id="kpiCardGFL">
+          <div class="kpi-head">
+            <div class="kpi-title"><span style="color:var(--gfl)">●</span> GFL (SRF-PLL)</div>
+            <div><span class="badge badge-stable" id="badgeGFL">STABLE</span></div>
+          </div>
+          <div class="kpi-metrics">
+            <div class="metric"><span class="metric-k">f (Hz)</span><span class="metric-v" id="m_gfl_f">50.00</span></div>
+            <div class="metric"><span class="metric-k">δ (°)</span><span class="metric-v" id="m_gfl_d">12.1°</span></div>
+            <div class="metric"><span class="metric-k">P / Vp</span><span class="metric-v" id="m_gfl_pv">0.80 / 1.00</span></div>
+            <div class="metric"><span class="metric-k">PM (GNC)</span><span class="metric-v" id="m_gfl_pm">+42.0°</span></div>
+            <div class="metric"><span class="metric-k" data-i18n="kpi_mode">主导模态</span><span class="metric-v" id="m_gfl_mode">22Hz ζ=0.35</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Runtime Large-Signal / LVRT / Saturation Warning Banner -->
+      <div class="warning-banner" id="largeSignalBanner" role="alert">
+        <span id="largeSignalText">⚠ 当前处于 LVRT / 限幅大信号暂态：小信号阻抗判据（GNC / Bode）与 s 平面特征值在此期间不成立，请以时域示波器与相轨迹为准。</span>
+        <span class="warn-tags" id="largeSignalTags">LVRT</span>
+      </div>
+
+      <!-- 4-Instrument Canvas Grid -->
+      <section class="instrument-grid">
+        <!-- Instrument 1: Real-Time Oscilloscope -->
+        <div class="instrument-card">
+          <div class="instrument-bar">
+            <span class="instrument-name" data-i18n="inst_scope">实时数字示波器 (10 kHz RK4)</span>
+            <div class="segmented" id="scopeModeSeg">
+              <button data-val="dq" class="active" data-i18n="tab_dq">dq 频率/功率/电压</button>
+              <button data-val="abc" data-i18n="tab_abc">三相瞬时 abc EMT</button>
+            </div>
+          </div>
+          <div class="canvas-wrap"><canvas id="cvScope"></canvas></div>
+        </div>
+
+        <!-- Instrument 2: Impedance Stability Analyzer -->
+        <div class="instrument-card">
+          <div class="instrument-bar">
+            <span class="instrument-name" data-i18n="inst_stab">小信号阻抗稳定性分析仪</span>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <div class="segmented" id="heatmapKindSeg" style="display:none">
+                <button data-val="gfl_scr_pll" class="active">GFL: SCR×PLL</button>
+                <button data-val="gfm_map">GFM 相图</button>
+              </div>
+              <div class="segmented" id="stabTabSeg">
+                <button data-val="nyquist" class="active" data-i18n="tab_nyq">奈奎斯特</button>
+                <button data-val="bode" data-i18n="tab_bode">波特图</button>
+                <button data-val="poles" data-i18n="tab_poles">极点/参与</button>
+                <button data-val="heatmap" data-i18n="tab_heatmap">稳定域相图</button>
+              </div>
+            </div>
+          </div>
+          <div class="canvas-wrap"><canvas id="cvStability"></canvas></div>
+        </div>
+
+        <!-- Instrument 3: Power-Angle Phase Portrait & P-delta -->
+        <div class="instrument-card">
+          <div class="instrument-bar">
+            <span class="instrument-name" data-i18n="inst_phase">功角动态轨迹与静态极限</span>
+            <div class="segmented" id="portraitSeg">
+              <button data-val="phase" class="active" data-i18n="tab_portrait">相轨迹 δ-Δf</button>
+              <button data-val="pdelta" data-i18n="tab_pdelta">功角曲线 P-δ</button>
+            </div>
+          </div>
+          <div class="canvas-wrap"><canvas id="cvPortrait"></canvas></div>
+        </div>
+
+        <!-- Instrument 4: Rotating Phasor Diagram -->
+        <div class="instrument-card">
+          <div class="instrument-bar">
+            <span class="instrument-name" data-i18n="inst_phasor">同步旋转相量图 (D-Q 帧)</span>
+            <span style="font-family:var(--mono);font-size:10.5px;color:var(--text-dim)" id="phasorHint">I_max=1.2pu · LVRT=0.9pu</span>
+          </div>
+          <div class="canvas-wrap"><canvas id="cvPhasor"></canvas></div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- Physics & Control Theory Reference Modal -->
+<div class="modal-backdrop" id="theoryModal">
+  <div class="modal-card">
+    <div class="modal-hdr">
+      <h3 data-i18n="modal_title">电气内核数学模型与稳定性判据</h3>
+      <button class="btn" id="btnCloseModal">✕</button>
+    </div>
+    <h4>1. 弱电网与 LCL 滤波电磁暂态（全局同步 D-Q 坐标系，标幺值 pu）</h4>
+    <div class="eq-box">|Z_g| = 1 / SCR,   R_g = |Z_g| / sqrt(1 + (X/R)²),   X_g = R_g · (X/R)
+(L_f/ω_b) di_f/dt = v_i - v_p - (R_f + j L_f) i_f
+(C_f/ω_b) dv_c/dt = (i_f - i_g) - j C_f v_c,   v_p = v_c + R_d (i_f - i_g)
+(X_g/ω_b) di_g/dt = v_p - v_g - (R_g + j X_g) i_g</div>
+
+    <h4>2. 双构网型控制架构（验证结论不依赖单一模型）</h4>
+    <ul>
+      <li><strong>架构 A — 动态虚拟导纳 VSG（<code>vsg_va</code>，14 阶）</strong>：外环摇摆方程（虚拟惯量 J 与阻尼 D）+ 动态虚拟定子导纳（全频段无源）+ 内环 dq 电流 PI 与自适应虚拟阻抗 / 圆形电流限幅。</li>
+      <li><strong>架构 B — P-f/Q-V 下垂直控 GFM（<code>droop_dvc</code>，11 阶）</strong>：一阶有功滤波下垂（<code>Δω = (P_ref - P_f)/D</code>，无显式转子惯量状态）+ 无内环电流 PI 直接电压源调制 + 高通暂态主动阻尼 + 门槛虚拟阻抗（TVI）故障限流。</li>
+    </ul>
+    <div class="eq-box">[vsg_va]    J·d(Δω)/dt = P_ref - P_e - D·Δω,   (X_v/ω_b) di_v/dt = E - v_p - (R_v + jωX_v)i_v
+[droop_dvc] τ_p·dP_f/dt = P_e - P_f,   Δω = (P_ref - P_f)/D,   v_i = E - Z_tvi·i_f - R_ad(i_f - i_f,lpf)</div>
+
+    <h4>3. 跟网型逆变器（GFL：SRF-PLL + dq 电流控制 + 无功优先 LVRT）</h4>
+    <div class="eq-box">SRF-PLL：Δω_pll = (k_p,pll · v_pq + ∫ k_i,pll · v_pq dt) / ω_b
+低电压穿越 (V_p &lt; 0.9 pu)：i_q,cmd = -min(I_max, K_q (0.9 - V_p)),  |i_d,cmd| ≤ sqrt(I_max² - i_q²)</div>
+
+    <h4>4. 外部文献基准校验（运行 <code>python -m weak_grid_lab.cli benchmark</code> 可复现）</h4>
+    <ul>
+      <li><strong>Sun (2011) / Wen et al. (2015) IEEE TPEL 解析 dq 阻抗判据</strong>：独立闭式频域阻抗模型求得的 GFL 临界短路比 <code>SCR_crit</code> 与本工具 15 阶非线性 ODE 特征值误差 <strong>&lt; 0.95%</strong>（如 <code>f_PLL=20Hz, X/R=8</code>：解析 <code>2.966</code> vs ODE <code>2.945</code>，振荡频率 <code>30.39 Hz</code> vs <code>30.33 Hz</code>）。</li>
+      <li><strong>Kundur (1994, Ch. 12) 二阶摇摆方程解析模态</strong>：VSG 主导机电振荡频率在 <code>SCR=1.5~8.0</code> 范围内与 14 阶模型吻合度 <strong>&lt; 1.5%</strong>。</li>
+    </ul>
+
+    <h4>5. 适用域与数学边界声明（Scope of Validity）</h4>
+    <ul>
+      <li><strong>局部指标 vs. 全局稳定</strong>：对于不稳定工况（<code>max Re(λ) &gt; 0</code>），线性化所围绕的平衡点并非吸引子，s 平面极点与 GNC 判据仅提供<strong>局部小信号失稳判据</strong>；大扰动功角逃逸、非线性极限环与吸引域边界须结合时域轨迹与 <code>P-δ</code> / <code>δ-Δf</code> 相图共同判断。</li>
+      <li><strong>非光滑与饱和工况不适用小信号判据</strong>：小信号阻抗（GNC / Bode）与特征值均假设系统处于未饱和的光滑稳态；在深度 LVRT 电压跌落、触发 <code>I_max / V_max</code> 硬件限幅或自适应虚拟阻抗期间，小信号线性判据<strong>不成立</strong>（界面会自动弹出黄色警示条提示）。</li>
+      <li><strong>数值雅可比精度说明</strong>：实时线性化采用中心差分（<code>ε = 1e-6</code>）而非手写全系统解析雅可比。对 <code>droop_dvc</code> 的完整 11×11 闭式解析雅可比对比验证表明：矩阵元素最大误差 <code>4.8×10⁻⁷</code>，特征值最大误差 <code>1.1×10⁻⁷</code>；在极端病态参数下若状态量纲悬殊，仍建议以时域仿真与 Python 基准双重复核。</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+// === js/math_linalg.js ===
+/**
+ * Zero-dependency dense Float64 linear algebra & real-matrix QR eigenvalue solver
+ * for real-time in-browser Jacobian linearization, 2x2 dq impedance frequency sweeps,
+ * and closed-loop s-plane pole calculation (n <= 16).
+ */
+
+(function (global) {
+  "use strict";
+
+  /**
+   * Solve A * x = b for n x n real matrix A (row-major Float64Array) using
+   * Gaussian elimination with partial pivoting. Returns Float64Array or null.
+   */
+  function solveReal(A_in, b_in, n) {
+    const A = new Float64Array(A_in);
+    const b = new Float64Array(b_in);
+    for (let k = 0; k < n; k++) {
+      let maxRow = k;
+      let maxVal = Math.abs(A[k * n + k]);
+      for (let i = k + 1; i < n; i++) {
+        const v = Math.abs(A[i * n + k]);
+        if (v > maxVal) {
+          maxVal = v;
+          maxRow = i;
+        }
+      }
+      if (maxVal < 1e-13) return null;
+      if (maxRow !== k) {
+        for (let j = k; j < n; j++) {
+          const tmp = A[k * n + j];
+          A[k * n + j] = A[maxRow * n + j];
+          A[maxRow * n + j] = tmp;
+        }
+        const tb = b[k];
+        b[k] = b[maxRow];
+        b[maxRow] = tb;
+      }
+      const pivot = A[k * n + k];
+      for (let i = k + 1; i < n; i++) {
+        const factor = A[i * n + k] / pivot;
+        if (factor === 0) continue;
+        A[i * n + k] = 0;
+        for (let j = k + 1; j < n; j++) {
+          A[i * n + j] -= factor * A[k * n + j];
+        }
+        b[i] -= factor * b[k];
+      }
+    }
+    const x = new Float64Array(n);
+    for (let i = n - 1; i >= 0; i--) {
+      let sum = b[i];
+      for (let j = i + 1; j < n; j++) {
+        sum -= A[i * n + j] * x[j];
+      }
+      x[i] = sum / A[i * n + i];
+    }
+    return x;
+  }
+
+  /**
+   * Solve complex linear system (M_re + j M_im) * X = (B_re + j B_im)
+   * where M is n x n and B is n x m (m = 2 for dq inputs).
+   * Returns { re: Float64Array(n*m), im: Float64Array(n*m) }.
+   */
+  function solveComplexMulti(M_re_in, M_im_in, B_re_in, B_im_in, n, m) {
+    const ar = new Float64Array(M_re_in);
+    const ai = new Float64Array(M_im_in);
+    const br = new Float64Array(B_re_in);
+    const bi = new Float64Array(B_im_in);
+
+    for (let k = 0; k < n; k++) {
+      let maxRow = k;
+      let maxVal = ar[k * n + k] * ar[k * n + k] + ai[k * n + k] * ai[k * n + k];
+      for (let i = k + 1; i < n; i++) {
+        const r = ar[i * n + k];
+        const im = ai[i * n + k];
+        const mag2 = r * r + im * im;
+        if (mag2 > maxVal) {
+          maxVal = mag2;
+          maxRow = i;
+        }
+      }
+      if (maxVal < 1e-26) return null;
+      if (maxRow !== k) {
+        for (let j = k; j < n; j++) {
+          let t = ar[k * n + j]; ar[k * n + j] = ar[maxRow * n + j]; ar[maxRow * n + j] = t;
+          t = ai[k * n + j]; ai[k * n + j] = ai[maxRow * n + j]; ai[maxRow * n + j] = t;
+        }
+        for (let col = 0; col < m; col++) {
+          let t = br[k * m + col]; br[k * m + col] = br[maxRow * m + col]; br[maxRow * m + col] = t;
+          t = bi[k * m + col]; bi[k * m + col] = bi[maxRow * m + col]; bi[maxRow * m + col] = t;
+        }
+      }
+      const pr = ar[k * n + k];
+      const pi = ai[k * n + k];
+      const pden = pr * pr + pi * pi;
+      for (let i = k + 1; i < n; i++) {
+        const xr = ar[i * n + k];
+        const xi = ai[i * n + k];
+        if (xr === 0 && xi === 0) continue;
+        // factor = (xr + j xi) / (pr + j pi)
+        const fr = (xr * pr + xi * pi) / pden;
+        const fi = (xi * pr - xr * pi) / pden;
+        ar[i * n + k] = 0;
+        ai[i * n + k] = 0;
+        for (let j = k + 1; j < n; j++) {
+          const kr = ar[k * n + j];
+          const ki = ai[k * n + j];
+          ar[i * n + j] -= fr * kr - fi * ki;
+          ai[i * n + j] -= fr * ki + fi * kr;
+        }
+        for (let col = 0; col < m; col++) {
+          const bkr = br[k * m + col];
+          const bki = bi[k * m + col];
+          br[i * m + col] -= fr * bkr - fi * bki;
+          bi[i * m + col] -= fr * bki + fi * bkr;
+        }
+      }
+    }
+
+    const xr = new Float64Array(n * m);
+    const xi = new Float64Array(n * m);
+    for (let i = n - 1; i >= 0; i--) {
+      const pr = ar[i * n + i];
+      const pi = ai[i * n + i];
+      const pden = pr * pr + pi * pi;
+      for (let col = 0; col < m; col++) {
+        let sr = br[i * m + col];
+        let si = bi[i * m + col];
+        for (let j = i + 1; j < n; j++) {
+          const aij_r = ar[i * n + j];
+          const aij_i = ai[i * n + j];
+          const xj_r = xr[j * m + col];
+          const xj_i = xi[j * m + col];
+          sr -= aij_r * xj_r - aij_i * xj_i;
+          si -= aij_r * xj_i + aij_i * xj_r;
+        }
+        xr[i * m + col] = (sr * pr + si * pi) / pden;
+        xi[i * m + col] = (si * pr - sr * pi) / pden;
+      }
+    }
+    return { re: xr, im: xi };
+  }
+
+  /**
+   * Compute all eigenvalues of a real n x n matrix A (row-major Float64Array)
+   * using balancing -> Upper Hessenberg reduction -> Francis double-shift QR
+   * iteration (standard EISPACK/LAPACK hqr algorithm).
+   * Returns Array<{ re: number, im: number }> sorted descending by real part.
+   */
+  function eigvalsReal(A_in, n) {
+    const H = Array.from({ length: n }, (_, i) => {
+      const row = new Float64Array(n);
+      for (let j = 0; j < n; j++) row[j] = A_in[i * n + j];
+      return row;
+    });
+
+    // 1. Balance matrix to reduce norm & improve eigenvalue accuracy
+    const radix = 2.0;
+    const sqrdx = radix * radix;
+    let last = false;
+    while (!last) {
+      last = true;
+      for (let i = 0; i < n; i++) {
+        let r = 0.0;
+        let c = 0.0;
+        for (let j = 0; j < n; j++) {
+          if (j !== i) {
+            c += Math.abs(H[j][i]);
+            r += Math.abs(H[i][j]);
+          }
+        }
+        if (c > 0 && r > 0) {
+          let g = r / radix;
+          let f = 1.0;
+          const s = c + r;
+          while (c < g) {
+            f *= radix;
+            c *= sqrdx;
+          }
+          g = r * radix;
+          while (c > g) {
+            f /= radix;
+            c /= sqrdx;
+          }
+          if ((c + r) / f < 0.95 * s) {
+            last = false;
+            g = 1.0 / f;
+            for (let j = 0; j < n; j++) H[i][j] *= g;
+            for (let j = 0; j < n; j++) H[j][i] *= f;
+          }
+        }
+      }
+    }
+
+    // 2. Reduction to Upper Hessenberg form via stabilized elementary transformations
+    for (let m = 1; m < n - 1; m++) {
+      let x = 0.0;
+      let i = m;
+      for (let j = m; j < n; j++) {
+        if (Math.abs(H[j][m - 1]) > Math.abs(x)) {
+          x = H[j][m - 1];
+          i = j;
+        }
+      }
+      if (i !== m) {
+        for (let j = m - 1; j < n; j++) {
+          const t = H[i][j]; H[i][j] = H[m][j]; H[m][j] = t;
+        }
+        for (let j = 0; j < n; j++) {
+          const t = H[j][i]; H[j][i] = H[j][m]; H[j][m] = t;
+        }
+      }
+      if (x !== 0.0) {
+        for (let j = m + 1; j < n; j++) {
+          let y = H[j][m - 1];
+          if (y !== 0.0) {
+            y /= x;
+            H[j][m - 1] = 0.0;
+            for (let k = m; k < n; k++) H[j][k] -= y * H[m][k];
+            for (let k = 0; k < n; k++) H[k][m] += y * H[k][j];
+          }
+        }
+      }
+    }
+
+    // 3. Francis double-shift QR algorithm (hqr)
+    let anorm = 0.0;
+    for (let i = 0; i < n; i++) {
+      for (let j = Math.max(0, i - 1); j < n; j++) {
+        anorm += Math.abs(H[i][j]);
+      }
+    }
+
+    const eigs = [];
+    const eps = 2.220446049250313e-16;
+    let nn = n - 1;
+    let t = 0.0;
+
+    while (nn >= 0) {
+      let its = 0;
+      let l = nn;
+      while (its < 80) {
+        // Look for single small sub-diagonal element
+        for (l = nn; l >= 1; l--) {
+          let s = Math.abs(H[l - 1][l - 1]) + Math.abs(H[l][l]);
+          if (s === 0.0) s = anorm;
+          if (Math.abs(H[l][l - 1]) <= eps * s) {
+            H[l][l - 1] = 0.0;
+            break;
+          }
+        }
+        let x = H[nn][nn];
+        if (l === nn) {
+          // One root found
+          eigs.push({ re: x + t, im: 0.0 });
+          nn--;
+          break;
+        }
+        let y = H[nn - 1][nn - 1];
+        let w = H[nn][nn - 1] * H[nn - 1][nn];
+        if (l === nn - 1) {
+          // Two roots found (real or complex conjugate pair)
+          let p = 0.5 * (y - x);
+          let q = p * p + w;
+          let z = Math.sqrt(Math.abs(q));
+          x += t;
+          if (q >= 0.0) {
+            z = p + (p >= 0.0 ? z : -z);
+            eigs.push({ re: x + z, im: 0.0 });
+            eigs.push({ re: z !== 0.0 ? x - w / z : x + z, im: 0.0 });
+          } else {
+            eigs.push({ re: x + p, im: z });
+            eigs.push({ re: x + p, im: -z });
+          }
+          nn -= 2;
+          break;
+        }
+
+        // Form shift
+        if (its === 10 || its === 20 || its === 40) {
+          t += x;
+          for (let i = 0; i <= nn; i++) H[i][i] -= x;
+          const s = Math.abs(H[nn][nn - 1]) + Math.abs(H[nn - 1][nn - 2]);
+          x = 0.75 * s;
+          y = x;
+          w = -0.4375 * s * s;
+        }
+        its++;
+
+        // Look for two consecutive small sub-diagonal elements
+        let m = nn - 2;
+        let p = 0.0, q = 0.0, r = 0.0;
+        for (m = nn - 2; m >= l; m--) {
+          const z = H[m][m];
+          r = x - z;
+          const s = y - z;
+          p = (r * s - w) / H[m + 1][m] + H[m][m + 1];
+          q = H[m + 1][m + 1] - z - r - s;
+          r = H[m + 2][m + 1];
+          const sc = Math.abs(p) + Math.abs(q) + Math.abs(r);
+          p /= sc; q /= sc; r /= sc;
+          if (m === l) break;
+          const u = Math.abs(H[m][m - 1]) * (Math.abs(q) + Math.abs(r));
+          const v = Math.abs(p) * (Math.abs(H[m - 1][m - 1]) + Math.abs(z) + Math.abs(H[m + 1][m + 1]));
+          if (u <= eps * v) break;
+        }
+
+        for (let i = m + 2; i <= nn; i++) {
+          H[i][i - 2] = 0.0;
+          if (i !== m + 2) H[i][i - 3] = 0.0;
+        }
+
+        // Double QR step on rows l..nn and columns m..nn
+        for (let k = m; k <= nn - 1; k++) {
+          const notLast = k !== nn - 1;
+          if (k !== m) {
+            p = H[k][k - 1];
+            q = H[k + 1][k - 1];
+            r = notLast ? H[k + 2][k - 1] : 0.0;
+            const xmag = Math.abs(p) + Math.abs(q) + Math.abs(r);
+            if (xmag === 0.0) continue;
+            p /= xmag; q /= xmag; r /= xmag;
+            x = xmag;
+          } else {
+            x = 1.0;
+          }
+          let s = Math.sqrt(p * p + q * q + r * r);
+          if (p < 0.0) s = -s;
+          if (s !== 0.0) {
+            if (k !== m) {
+              H[k][k - 1] = -s * x;
+            } else if (l !== m) {
+              H[k][k - 1] = -H[k][k - 1];
+            }
+            p += s;
+            const xk = p / s;
+            const yk = q / s;
+            const zk = r / s;
+            q /= p;
+            r /= p;
+            // Row modification
+            for (let j = k; j < n; j++) {
+              p = H[k][j] + q * H[k + 1][j];
+              if (notLast) {
+                p += r * H[k + 2][j];
+                H[k + 2][j] -= p * zk;
+              }
+              H[k + 1][j] -= p * yk;
+              H[k][j] -= p * xk;
+            }
+            // Column modification
+            const mmin = Math.min(nn, k + 3);
+            for (let i = 0; i <= mmin; i++) {
+              p = xk * H[i][k] + yk * H[i][k + 1];
+              if (notLast) {
+                p += zk * H[i][k + 2];
+                H[i][k + 2] -= p * r;
+              }
+              H[i][k + 1] -= p * q;
+              H[i][k] -= p;
+            }
+          }
+        }
+      }
+      if (its >= 80) {
+        // Fallback: deflate diagonal entry if convergence stalled
+        eigs.push({ re: H[nn][nn] + t, im: 0.0 });
+        nn--;
+      }
+    }
+
+    eigs.sort((a, b) => b.re - a.re);
+    return eigs;
+  }
+
+  /**
+   * Invert a 2x2 complex matrix [[a, b], [c, d]] where each entry is {re, im}.
+   */
+  function inv2x2Complex(m) {
+    const a = m[0], b = m[1], c = m[2], d = m[3];
+    const detRe = (a.re * d.re - a.im * d.im) - (b.re * c.re - b.im * c.im);
+    const detIm = (a.re * d.im + a.im * d.re) - (b.re * c.im + b.im * c.re);
+    const den = detRe * detRe + detIm * detIm + 1e-30;
+    const div = (xr, xi) => ({
+      re: (xr * detRe + xi * detIm) / den,
+      im: (xi * detRe - xr * detIm) / den,
+    });
+    return [
+      div(d.re, d.im),
+      div(-b.re, -b.im),
+      div(-c.re, -c.im),
+      div(a.re, a.im),
+    ];
+  }
+
+  function mul2x2Complex(A, B) {
+    const cmul = (u, v) => ({
+      re: u.re * v.re - u.im * v.im,
+      im: u.re * v.im + u.im * v.re,
+    });
+    const cadd = (u, v) => ({ re: u.re + v.re, im: u.im + v.im });
+    return [
+      cadd(cmul(A[0], B[0]), cmul(A[1], B[2])),
+      cadd(cmul(A[0], B[1]), cmul(A[1], B[3])),
+      cadd(cmul(A[2], B[0]), cmul(A[3], B[2])),
+      cadd(cmul(A[2], B[1]), cmul(A[3], B[3])),
+    ];
+  }
+
+  function csqrt(re, im) {
+    const r = Math.hypot(re, im);
+    const u = Math.sqrt(0.5 * (r + re));
+    const v = Math.sqrt(0.5 * Math.max(0.0, r - re));
+    return { re: u, im: im >= 0 ? v : -v };
+  }
+
+  /**
+   * Compute normalized modal participation factors p_k = |v_k * w_k| / sum_m |v_m * w_m|
+   * for a single eigenvalue lam = { re, im } of real n x n matrix A (row-major Float64Array)
+   * using 3 steps of complex shifted inverse iteration on (A - (lam + eps)I) and (A^T - (lam + eps)I).
+   */
+  function participationForEigenvalue(A_in, n, lam) {
+    const shiftRe = lam.re + 1e-5;
+    const shiftIm = lam.im + 1e-5;
+
+    const invIter = (transpose) => {
+      const Mre = new Float64Array(n * n);
+      const Mim = new Float64Array(n * n);
+      for (let i = 0; i < n; i++) {
+        for (let j = 0; j < n; j++) {
+          Mre[i * n + j] = transpose ? A_in[j * n + i] : A_in[i * n + j];
+          Mim[i * n + j] = 0.0;
+        }
+        Mre[i * n + i] -= shiftRe;
+        Mim[i * n + i] -= shiftIm;
+      }
+      // Deterministic non-degenerate initial vector
+      let bre = new Float64Array(n);
+      let bim = new Float64Array(n);
+      for (let i = 0; i < n; i++) {
+        bre[i] = Math.cos(1.13 * (i + 1));
+        bim[i] = Math.sin(0.79 * (i + 1));
+      }
+      for (let it = 0; it < 3; it++) {
+        const sol = solveComplexMulti(Mre, Mim, bre, bim, n, 1);
+        if (!sol) break;
+        let norm = 0.0;
+        for (let i = 0; i < n; i++) {
+          const m = Math.hypot(sol.re[i], sol.im[i]);
+          if (m > norm) norm = m;
+        }
+        if (norm < 1e-18) break;
+        for (let i = 0; i < n; i++) {
+          bre[i] = sol.re[i] / norm;
+          bim[i] = sol.im[i] / norm;
+        }
+      }
+      return { re: bre, im: bim };
+    };
+
+    const v = invIter(false); // right eigenvector
+    const w = invIter(true);  // left eigenvector (row of W = V^{-1})
+    const pf = new Float64Array(n);
+    let total = 0.0;
+    for (let i = 0; i < n; i++) {
+      // |v_i * w_i| = |v_i| * |w_i|
+      const mag = Math.hypot(v.re[i], v.im[i]) * Math.hypot(w.re[i], w.im[i]);
+      pf[i] = mag;
+      total += mag;
+    }
+    if (total > 1e-15) {
+      for (let i = 0; i < n; i++) pf[i] /= total;
+    }
+    return pf;
+  }
+
+  global.LabLinAlg = {
+    solveReal,
+    solveComplexMulti,
+    eigvalsReal,
+    inv2x2Complex,
+    mul2x2Complex,
+    csqrt,
+    participationForEigenvalue,
+  };
+})(typeof window !== "undefined" ? window : globalThis);
+
+</script>
+<script>
+// === js/physics_engine.js ===
+/**
+ * Weak Grid & GFM/VSG Interactive Instability Lab — High-Frequency Physics Engine
+ * Exact 1:1 mirror of python/weak_grid_lab (models.py + solver.py + analysis.py).
+ *
+ * Uses Float64Array RK4 integration at dt = 100 us (10 kHz) running GFL (15 states)
+ * and Dynamic Virtual Admittance GFM/VSG (14 states) simultaneously in real time.
+ */
+
+(function (global) {
+  "use strict";
+
+  const LA = global.LabLinAlg;
+  const TWO_PI = 2.0 * Math.PI;
+  const RAD2DEG = 180.0 / Math.PI;
+  const DEG2RAD = Math.PI / 180.0;
+
+  function defaultGrid() {
+    return {
+      f_nom: 50.0,
+      scr: 4.0,
+      xr_ratio: 7.0,
+      v_g: 1.0,
+      l_f: 0.08,
+      r_f: 0.01,
+      c_f: 0.05,
+      r_d: 0.08,
+    };
+  }
+
+  function defaultGFL() {
+    return {
+      p_ref: 0.8,
+      q_ref: 0.0,
+      f_pll: 15.0,
+      zeta_pll: 0.707,
+      f_ci: 200.0,
+      tau_v: 0.025,
+      tau_p: 0.030,
+      k_qv: 1.2,
+      i_max: 1.2,
+      v_max: 1.35,
+      lvrt_enabled: true,
+      k_q_lvrt: 2.0,
+      v_lvrt_th: 0.90,
+      k_ff: 0.20,
+      tau_ff: 0.004,
+    };
+  }
+
+  function defaultGFM() {
+    return {
+      variant: "vsg_va",     // "vsg_va" | "droop_dvc"
+      p_ref: 0.8,
+      q_ref: 0.0,
+      v_ref: 1.0,
+      j_virt: 6.0,
+      d_virt: 20.0,
+      k_q: 0.08,
+      tau_p: 0.005,
+      tau_p_droop: 0.040,
+      tau_q: 0.020,
+      r_v: 0.04,
+      x_v: 0.15,
+      f_ci: 250.0,
+      r_ad: 0.12,
+      tau_ad: 0.008,
+      i_max: 1.2,
+      i_th_vi: 1.05,
+      k_vi: 1.6,
+      vi_xr: 3.5,
+      v_max: 1.35,
+      vi_lvrt_enabled: true,
+      p_freeze_lvrt: true,
+    };
+  }
+
+  const GFL_STATE_NAMES = [
+    "i_fD", "i_fQ", "v_cD", "v_cQ", "i_gD", "i_gQ",
+    "delta_pll", "x_pll", "v_p_filt", "i_d_ref", "i_q_ref",
+    "x_id", "x_iq", "v_pd_ff", "v_pq_ff",
+  ];
+  const GFM_VSG_STATE_NAMES = [
+    "i_fD", "i_fQ", "v_cD", "v_cQ", "i_gD", "i_gQ",
+    "delta_vsg", "dw_vsg", "p_filt", "q_filt",
+    "i_vd", "i_vq", "x_id", "x_iq",
+  ];
+  const GFM_DROOP_STATE_NAMES = [
+    "i_fD", "i_fQ", "v_cD", "v_cQ", "i_gD", "i_gQ",
+    "delta_dvc", "p_filt", "q_filt", "i_fd_lpf", "i_fq_lpf",
+  ];
+
+  const STATE_LABELS = {
+    i_fD:      { zh: "滤波电流 i_fD", en: "Filter i_fD" },
+    i_fQ:      { zh: "滤波电流 i_fQ", en: "Filter i_fQ" },
+    v_cD:      { zh: "电容电压 v_cD", en: "Cap v_cD" },
+    v_cQ:      { zh: "电容电压 v_cQ", en: "Cap v_cQ" },
+    i_gD:      { zh: "电网电流 i_gD", en: "Grid i_gD" },
+    i_gQ:      { zh: "电网电流 i_gQ", en: "Grid i_gQ" },
+    delta_pll: { zh: "PLL 相角 δ_pll", en: "PLL Angle δ_pll" },
+    x_pll:     { zh: "PLL 积分器 x_pll", en: "PLL Integrator" },
+    v_p_filt:  { zh: "电压幅值滤波 Vp", en: "Voltage LPF Vp" },
+    i_d_ref:   { zh: "有功电流环 id*", en: "Active Loop id*" },
+    i_q_ref:   { zh: "无功电流环 iq*", en: "Reactive Loop iq*" },
+    x_id:      { zh: "d轴电流积分 x_id", en: "Current PI x_id" },
+    x_iq:      { zh: "q轴电流积分 x_iq", en: "Current PI x_iq" },
+    v_pd_ff:   { zh: "前馈滤波 v_pd", en: "FF Filter v_pd" },
+    v_pq_ff:   { zh: "前馈滤波 v_pq", en: "FF Filter v_pq" },
+    delta_vsg: { zh: "VSG 功角 δ_vsg", en: "VSG Angle δ_vsg" },
+    dw_vsg:    { zh: "VSG 虚拟转速 Δω", en: "VSG Speed Δω" },
+    delta_dvc: { zh: "下垂相角 δ_dvc", en: "Droop Angle δ" },
+    p_filt:    { zh: "有功功率滤波 P_f", en: "Power LPF P_f" },
+    q_filt:    { zh: "无功功率滤波 Q_f", en: "Reactive LPF Q_f" },
+    i_vd:      { zh: "虚拟定子 i_vd", en: "Virt Stator i_vd" },
+    i_vq:      { zh: "虚拟定子 i_vq", en: "Virt Stator i_vq" },
+    i_fd_lpf:  { zh: "主动阻尼 i_fd", en: "Act Damp i_fd" },
+    i_fq_lpf:  { zh: "主动阻尼 i_fq", en: "Act Damp i_fq" },
+  };
+
+  function stateNamesFor(mode, p) {
+    if (mode === "gfl") return GFL_STATE_NAMES;
+    return (p && p.variant === "droop_dvc") ? GFM_DROOP_STATE_NAMES : GFM_VSG_STATE_NAMES;
+  }
+
+  function gridDerived(grid, scrOverride) {
+    const scr = Math.max(scrOverride != null ? scrOverride : grid.scr, 0.2);
+    const z_g = 1.0 / scr;
+    const r_g = z_g / Math.sqrt(1.0 + grid.xr_ratio * grid.xr_ratio);
+    const x_g = r_g * grid.xr_ratio;
+    const wb = TWO_PI * grid.f_nom;
+    return { wb, z_g, r_g, x_g, scr };
+  }
+
+  function saturateVector(x, y, limit) {
+    const mag = Math.hypot(x, y);
+    if (mag > limit && mag > 1e-12) {
+      const s = limit / mag;
+      return [x * s, y * s, true];
+    }
+    return [x, y, false];
+  }
+
+  function gridInputsAtTime(t, grid, ev) {
+    let v_g = grid.v_g;
+    let theta_g = 0.0;
+    let df_g = 0.0;
+    let scr_eff = grid.scr;
+    let dp_ref = 0.0;
+    let active = false;
+
+    if (ev && ev.kind !== "none" && t >= ev.t_start) {
+      const dt = t - ev.t_start;
+      if (ev.kind === "sag") {
+        const dur = ev.duration != null ? ev.duration : 0.25;
+        const vs = ev.v_sag != null ? ev.v_sag : 0.20;
+        if (dt <= dur) {
+          v_g = vs;
+          active = true;
+        } else if (dt <= dur + 0.05) {
+          const rec = (dt - dur) / 0.05;
+          v_g = vs + (grid.v_g - vs) * rec;
+          active = true;
+        }
+      } else if (ev.kind === "phase_jump") {
+        theta_g = (ev.phase_deg != null ? ev.phase_deg : -30.0) * DEG2RAD;
+        active = dt < 0.6;
+      } else if (ev.kind === "freq_drop") {
+        const df_tgt = ev.df_hz != null ? ev.df_hz : -0.5;
+        const rocof = ev.rocof_hz_s != null ? ev.rocof_hz_s : -1.5;
+        const t_ramp = Math.abs(rocof) > 1e-6 ? Math.abs(df_tgt / rocof) : 0.0;
+        const sgn = df_tgt >= 0 ? 1.0 : -1.0;
+        const rate = sgn * Math.abs(rocof);
+        if (t_ramp > 1e-6 && dt < t_ramp) {
+          df_g = rate * dt;
+          theta_g = Math.PI * rate * dt * dt;
+        } else {
+          df_g = df_tgt;
+          const th_ramp = Math.PI * rate * t_ramp * t_ramp;
+          theta_g = th_ramp + TWO_PI * df_tgt * (dt - t_ramp);
+        }
+        active = dt < 1.2;
+      } else if (ev.kind === "p_step") {
+        dp_ref = ev.dp_step != null ? ev.dp_step : 0.25;
+        active = dt < 0.5;
+      } else if (ev.kind === "scr_drop") {
+        scr_eff = ev.scr_post != null ? ev.scr_post : 1.4;
+        active = dt < 0.8;
+      }
+    }
+
+    const v_gD = v_g * Math.cos(theta_g);
+    const v_gQ = v_g * Math.sin(theta_g);
+    return { v_gD, v_gQ, v_g, theta_g, df_g, scr_eff, dp_ref, active };
+  }
+
+  // -------------------------------------------------------------------------
+  // GFL Controller & ODE (15 states)
+  // -------------------------------------------------------------------------
+  function gflControlStep(x, grid, p, v_pD, v_pQ, i_fD, i_fQ, dp_ref, outCtrl) {
+    const wb = TWO_PI * grid.f_nom;
+    const wn_pll = TWO_PI * p.f_pll;
+    const kp_pll = 2.0 * p.zeta_pll * wn_pll;
+    const ki_pll = wn_pll * wn_pll;
+
+    const w_ci = TWO_PI * p.f_ci;
+    const kp_i = (w_ci * grid.l_f) / wb;
+    const ki_i = w_ci * grid.r_f + (w_ci * kp_i) / 5.0;
+
+    const delta_pll = x[6];
+    const x_pll = x[7];
+    const v_p_filt = Math.max(x[8], 0.05);
+    const i_d_ref_f = x[9];
+    const i_q_ref_f = x[10];
+    const x_id = x[11];
+    const x_iq = x[12];
+    const v_pd_ff = x[13];
+    const v_pq_ff = x[14];
+
+    const c = Math.cos(delta_pll);
+    const s = Math.sin(delta_pll);
+    const v_pd = v_pD * c + v_pQ * s;
+    const v_pq = -v_pD * s + v_pQ * c;
+    const i_fd = i_fD * c + i_fQ * s;
+    const i_fq = -i_fD * s + i_fQ * c;
+    const v_p_mag = Math.hypot(v_pD, v_pQ);
+
+    const dw_pll_rad = kp_pll * v_pq + x_pll;
+    let dw_pll_pu = dw_pll_rad / wb;
+    if (dw_pll_pu > 0.5) dw_pll_pu = 0.5;
+    else if (dw_pll_pu < -0.5) dw_pll_pu = -0.5;
+
+    const d_delta_pll = wb * dw_pll_pu;
+    let d_x_pll = ki_pll * v_pq;
+    if ((dw_pll_rad / wb > 0.5 && v_pq > 0) || (dw_pll_rad / wb < -0.5 && v_pq < 0)) {
+      d_x_pll = 0.0;
+    }
+
+    const d_v_p_filt = (v_p_mag - x[8]) / Math.max(p.tau_v, 1e-4);
+
+    const p_target = p.p_ref + dp_ref;
+    const q_target = p.q_ref + p.k_qv * (grid.v_g - v_p_filt);
+    const v_eff = Math.max(v_p_filt, 0.18);
+
+    const lvrt_active = p.lvrt_enabled && v_p_filt < p.v_lvrt_th;
+    let i_d_cmd, i_q_cmd;
+    if (lvrt_active) {
+      i_q_cmd = -Math.min(p.i_max, p.k_q_lvrt * (p.v_lvrt_th - v_p_filt) + Math.max(0.0, q_target / v_eff));
+      const i_d_avail = Math.sqrt(Math.max(0.0, p.i_max * p.i_max - i_q_cmd * i_q_cmd));
+      i_d_cmd = Math.max(-i_d_avail, Math.min(i_d_avail, p_target / v_eff));
+    } else {
+      const sat = saturateVector(p_target / v_eff, -q_target / v_eff, p.i_max);
+      i_d_cmd = sat[0];
+      i_q_cmd = sat[1];
+    }
+
+    const d_i_d_ref_f = (i_d_cmd - i_d_ref_f) / Math.max(p.tau_p, 1e-4);
+    const d_i_q_ref_f = (i_q_cmd - i_q_ref_f) / Math.max(p.tau_p, 1e-4);
+
+    const d_v_pd_ff = (v_pd - v_pd_ff) / Math.max(p.tau_ff, 1e-4);
+    const d_v_pq_ff = (v_pq - v_pq_ff) / Math.max(p.tau_ff, 1e-4);
+
+    const err_id = i_d_ref_f - i_fd;
+    const err_iq = i_q_ref_f - i_fq;
+    const w_pu = 1.0 + dw_pll_pu;
+
+    const v_id_raw = p.k_ff * v_pd_ff - w_pu * grid.l_f * i_fq + kp_i * err_id + x_id;
+    const v_iq_raw = p.k_ff * v_pq_ff + w_pu * grid.l_f * i_fd + kp_i * err_iq + x_iq;
+    const vs = saturateVector(v_id_raw, v_iq_raw, p.v_max);
+    const v_id = vs[0], v_iq = vs[1], v_sat = vs[2];
+
+    const aw_gain = 1.0 / Math.max(kp_i, 1e-3);
+    const d_x_id = ki_i * err_id + aw_gain * (v_id - v_id_raw) * 20.0;
+    const d_x_iq = ki_i * err_iq + aw_gain * (v_iq - v_iq_raw) * 20.0;
+
+    const v_iD = v_id * c - v_iq * s;
+    const v_iQ = v_id * s + v_iq * c;
+
+    outCtrl[0] = d_delta_pll;
+    outCtrl[1] = d_x_pll;
+    outCtrl[2] = d_v_p_filt;
+    outCtrl[3] = d_i_d_ref_f;
+    outCtrl[4] = d_i_q_ref_f;
+    outCtrl[5] = d_x_id;
+    outCtrl[6] = d_x_iq;
+    outCtrl[7] = d_v_pd_ff;
+    outCtrl[8] = d_v_pq_ff;
+
+    return {
+      v_iD,
+      v_iQ,
+      dw_pu: dw_pll_pu,
+      freq_hz: grid.f_nom * (1.0 + dw_pll_pu),
+      delta_rad: delta_pll,
+      v_p_mag,
+      v_sat,
+      lvrt_active,
+    };
+  }
+
+  const _tmpCtrlGFL = new Float64Array(9);
+  function gflRHS(t, x, grid, p, ev, dxOut) {
+    const gi = gridInputsAtTime(t, grid, ev);
+    const gd = gridDerived(grid, gi.scr_eff);
+    const wb = gd.wb;
+
+    const i_fD = x[0], i_fQ = x[1];
+    const v_cD = x[2], v_cQ = x[3];
+    const i_gD = x[4], i_gQ = x[5];
+
+    const i_cD = i_fD - i_gD;
+    const i_cQ = i_fQ - i_gQ;
+    const v_pD = v_cD + grid.r_d * i_cD;
+    const v_pQ = v_cQ + grid.r_d * i_cQ;
+
+    const aux = gflControlStep(x, grid, p, v_pD, v_pQ, i_fD, i_fQ, gi.dp_ref, _tmpCtrlGFL);
+
+    dxOut[0] = (wb / grid.l_f) * (aux.v_iD - v_pD - grid.r_f * i_fD + grid.l_f * i_fQ);
+    dxOut[1] = (wb / grid.l_f) * (aux.v_iQ - v_pQ - grid.r_f * i_fQ - grid.l_f * i_fD);
+    dxOut[2] = (wb / grid.c_f) * (i_cD + grid.c_f * v_cQ);
+    dxOut[3] = (wb / grid.c_f) * (i_cQ - grid.c_f * v_cD);
+    dxOut[4] = (wb / gd.x_g) * (v_pD - gi.v_gD - gd.r_g * i_gD + gd.x_g * i_gQ);
+    dxOut[5] = (wb / gd.x_g) * (v_pQ - gi.v_gQ - gd.r_g * i_gQ - gd.x_g * i_gD);
+    for (let k = 0; k < 9; k++) dxOut[6 + k] = _tmpCtrlGFL[k];
+
+    aux.p_pcc = v_pD * i_gD + v_pQ * i_gQ;
+    aux.q_pcc = v_pQ * i_gD - v_pD * i_gQ;
+    aux.v_pD = v_pD;
+    aux.v_pQ = v_pQ;
+    aux.i_gD = i_gD;
+    aux.i_gQ = i_gQ;
+    aux.i_g_mag = Math.hypot(i_gD, i_gQ);
+    aux.v_gD = gi.v_gD;
+    aux.v_gQ = gi.v_gQ;
+    aux.theta_g = gi.theta_g;
+    aux.delta_rel_rad = x[6] - gi.theta_g;
+    aux.df_g_hz = gi.df_g;
+    aux.scr_eff = gi.scr_eff;
+    aux.event_active = gi.active;
+    return aux;
+  }
+
+  // -------------------------------------------------------------------------
+  // GFM / VSG Controller & ODE (14 states — Dynamic Virtual Admittance)
+  // -------------------------------------------------------------------------
+  function gfmControlStep(x, grid, p, v_pD, v_pQ, i_fD, i_fQ, i_gD, i_gQ, dp_ref, outCtrl) {
+    const wb = TWO_PI * grid.f_nom;
+    const w_ci = TWO_PI * p.f_ci;
+    const kp_i = (w_ci * grid.l_f) / wb;
+    const ki_i = w_ci * grid.r_f + (w_ci * kp_i) / 5.0;
+
+    const delta_vsg = x[6];
+    const dw_vsg = x[7];
+    const p_filt = x[8];
+    const q_filt = x[9];
+    const i_vd = x[10];
+    const i_vq = x[11];
+    const x_id = x[12];
+    const x_iq = x[13];
+
+    const p_inst = v_pD * i_gD + v_pQ * i_gQ;
+    const q_inst = v_pQ * i_gD - v_pD * i_gQ;
+
+    const d_p_filt = (p_inst - p_filt) / Math.max(p.tau_p, 1e-4);
+    const d_q_filt = (q_inst - q_filt) / Math.max(p.tau_q, 1e-4);
+
+    const c = Math.cos(delta_vsg);
+    const s = Math.sin(delta_vsg);
+    const v_pd = v_pD * c + v_pQ * s;
+    const v_pq = -v_pD * s + v_pQ * c;
+    const i_fd = i_fD * c + i_fQ * s;
+    const i_fq = -i_fD * s + i_fQ * c;
+
+    const v_p_mag = Math.hypot(v_pD, v_pQ);
+    const i_g_mag = Math.hypot(i_gD, i_gQ);
+    const i_v_mag = Math.hypot(i_vd, i_vq);
+
+    let vi_active = false;
+    let r_v_tot = Math.max(p.r_v, 0.005);
+    let x_v_tot = Math.max(p.x_v, 0.02);
+    if (p.vi_lvrt_enabled && i_v_mag > p.i_th_vi) {
+      vi_active = true;
+      const di = i_v_mag - p.i_th_vi;
+      const z_add = p.k_vi * di;
+      const r_add = z_add / Math.sqrt(1.0 + p.vi_xr * p.vi_xr);
+      const x_add = r_add * p.vi_xr;
+      r_v_tot += r_add;
+      x_v_tot += x_add;
+    }
+
+    let p_set = p.p_ref + dp_ref;
+    if (p.p_freeze_lvrt && v_p_mag < 0.75) {
+      p_set = Math.min(p_set, Math.max(0.10, p_set * (v_p_mag / 0.75)));
+    }
+
+    const j_eff = Math.max(p.j_virt, 0.1);
+    const d_dw_vsg = (p_set - p_filt - p.d_virt * dw_vsg) / j_eff;
+    const d_delta_vsg = wb * dw_vsg;
+
+    let e_emf = p.v_ref + p.k_q * (p.q_ref - q_filt);
+    if (e_emf < 0.6) e_emf = 0.6;
+    else if (e_emf > 1.25) e_emf = 1.25;
+
+    const w_pu = 1.0 + dw_vsg;
+    const d_i_vd = (wb / x_v_tot) * (e_emf - v_pd - r_v_tot * i_vd + w_pu * x_v_tot * i_vq);
+    const d_i_vq = (wb / x_v_tot) * (-v_pq - r_v_tot * i_vq - w_pu * x_v_tot * i_vd);
+
+    const isat = saturateVector(i_vd, i_vq, p.i_max);
+    const i_fd_ref = isat[0], i_fq_ref = isat[1], i_sat = isat[2];
+
+    const err_id = i_fd_ref - i_fd;
+    const err_iq = i_fq_ref - i_fq;
+    const v_id_raw = -w_pu * grid.l_f * i_fq + kp_i * err_id + x_id;
+    const v_iq_raw = w_pu * grid.l_f * i_fd + kp_i * err_iq + x_iq;
+    const vs = saturateVector(v_id_raw, v_iq_raw, p.v_max);
+    const v_id = vs[0], v_iq = vs[1], v_sat = vs[2];
+
+    const aw_i = 1.0 / Math.max(kp_i, 1e-3);
+    const d_x_id = ki_i * err_id + aw_i * (v_id - v_id_raw) * 20.0;
+    const d_x_iq = ki_i * err_iq + aw_i * (v_iq - v_iq_raw) * 20.0;
+
+    const v_iD = v_id * c - v_iq * s;
+    const v_iQ = v_id * s + v_iq * c;
+    const e_D = e_emf * c;
+    const e_Q = e_emf * s;
+
+    outCtrl[0] = d_delta_vsg;
+    outCtrl[1] = d_dw_vsg;
+    outCtrl[2] = d_p_filt;
+    outCtrl[3] = d_q_filt;
+    outCtrl[4] = d_i_vd;
+    outCtrl[5] = d_i_vq;
+    outCtrl[6] = d_x_id;
+    outCtrl[7] = d_x_iq;
+
+    return {
+      v_iD,
+      v_iQ,
+      dw_pu: dw_vsg,
+      freq_hz: grid.f_nom * (1.0 + dw_vsg),
+      delta_rad: delta_vsg,
+      e_emf,
+      e_D,
+      e_Q,
+      v_p_mag,
+      i_g_mag,
+      i_sat,
+      v_sat,
+      vi_active,
+      x_v_tot,
+    };
+  }
+
+  // Variant B: P-f / Q-V Droop Direct-Voltage-Controlled (DVC) GFM (11 states)
+  function gfmDroopControlStep(x, grid, p, v_pD, v_pQ, i_fD, i_fQ, i_gD, i_gQ, dp_ref, outCtrl) {
+    const wb = TWO_PI * grid.f_nom;
+    const delta_dvc = x[6];
+    const p_filt = x[7];
+    const q_filt = x[8];
+    const i_fd_lpf = x[9];
+    const i_fq_lpf = x[10];
+
+    const p_inst = v_pD * i_gD + v_pQ * i_gQ;
+    const q_inst = v_pQ * i_gD - v_pD * i_gQ;
+
+    const d_p_filt = (p_inst - p_filt) / Math.max(p.tau_p_droop || 0.04, 2e-3);
+    const d_q_filt = (q_inst - q_filt) / Math.max(p.tau_q, 2e-3);
+
+    const c = Math.cos(delta_dvc);
+    const s = Math.sin(delta_dvc);
+    const i_fd = i_fD * c + i_fQ * s;
+    const i_fq = -i_fD * s + i_fQ * c;
+
+    const v_p_mag = Math.hypot(v_pD, v_pQ);
+    const i_g_mag = Math.hypot(i_gD, i_gQ);
+    const i_f_mag = Math.hypot(i_fD, i_fQ);
+
+    let p_set = p.p_ref + dp_ref;
+    if (p.p_freeze_lvrt && v_p_mag < 0.75) {
+      p_set = Math.min(p_set, Math.max(0.10, p_set * (v_p_mag / 0.75)));
+    }
+
+    let dw_dvc = (p_set - p_filt) / Math.max(p.d_virt, 0.5);
+    if (dw_dvc > 0.25) dw_dvc = 0.25;
+    else if (dw_dvc < -0.25) dw_dvc = -0.25;
+    const d_delta_dvc = wb * dw_dvc;
+
+    let e_emf = p.v_ref + p.k_q * (p.q_ref - q_filt);
+    if (e_emf < 0.6) e_emf = 0.6;
+    else if (e_emf > 1.25) e_emf = 1.25;
+
+    let r_v_add = Math.max(0.0, p.r_v - grid.r_f);
+    let x_v_add = Math.max(0.0, p.x_v - grid.l_f);
+    let vi_active = false;
+    if (p.vi_lvrt_enabled && i_f_mag > p.i_th_vi) {
+      vi_active = true;
+      const di = i_f_mag - p.i_th_vi;
+      const z_tvi = p.k_vi * 2.2 * di;
+      const r_tvi = z_tvi / Math.sqrt(1.0 + p.vi_xr * p.vi_xr);
+      const x_tvi = r_tvi * p.vi_xr;
+      r_v_add += r_tvi;
+      x_v_add += x_tvi;
+    }
+
+    const tau_ad = Math.max(p.tau_ad || 0.008, 1e-3);
+    const r_ad = p.r_ad != null ? p.r_ad : 0.12;
+    const d_i_fd_lpf = (i_fd - i_fd_lpf) / tau_ad;
+    const d_i_fq_lpf = (i_fq - i_fq_lpf) / tau_ad;
+    const v_ad_d = r_ad * (i_fd - i_fd_lpf);
+    const v_ad_q = r_ad * (i_fq - i_fq_lpf);
+
+    const v_id_raw = e_emf - r_v_add * i_fd + x_v_add * i_fq - v_ad_d;
+    const v_iq_raw = -r_v_add * i_fq - x_v_add * i_fd - v_ad_q;
+    const vs = saturateVector(v_id_raw, v_iq_raw, p.v_max);
+    const v_id = vs[0], v_iq = vs[1], v_sat = vs[2];
+
+    const v_iD = v_id * c - v_iq * s;
+    const v_iQ = v_id * s + v_iq * c;
+    const e_D = e_emf * c;
+    const e_Q = e_emf * s;
+
+    outCtrl[0] = d_delta_dvc;
+    outCtrl[1] = d_p_filt;
+    outCtrl[2] = d_q_filt;
+    outCtrl[3] = d_i_fd_lpf;
+    outCtrl[4] = d_i_fq_lpf;
+
+    return {
+      v_iD,
+      v_iQ,
+      dw_pu: dw_dvc,
+      freq_hz: grid.f_nom * (1.0 + dw_dvc),
+      delta_rad: delta_dvc,
+      e_emf,
+      e_D,
+      e_Q,
+      v_p_mag,
+      i_g_mag,
+      i_sat: vi_active,
+      v_sat,
+      vi_active,
+      x_v_tot: grid.l_f + x_v_add,
+    };
+  }
+
+  const _tmpCtrlGFM = new Float64Array(8);
+  const _tmpCtrlDroop = new Float64Array(5);
+  function gfmRHS(t, x, grid, p, ev, dxOut) {
+    const gi = gridInputsAtTime(t, grid, ev);
+    const gd = gridDerived(grid, gi.scr_eff);
+    const wb = gd.wb;
+
+    const i_fD = x[0], i_fQ = x[1];
+    const v_cD = x[2], v_cQ = x[3];
+    const i_gD = x[4], i_gQ = x[5];
+
+    const i_cD = i_fD - i_gD;
+    const i_cQ = i_fQ - i_gQ;
+    const v_pD = v_cD + grid.r_d * i_cD;
+    const v_pQ = v_cQ + grid.r_d * i_cQ;
+
+    let aux;
+    if (p.variant === "droop_dvc") {
+      aux = gfmDroopControlStep(x, grid, p, v_pD, v_pQ, i_fD, i_fQ, i_gD, i_gQ, gi.dp_ref, _tmpCtrlDroop);
+      for (let k = 0; k < 5; k++) dxOut[6 + k] = _tmpCtrlDroop[k];
+    } else {
+      aux = gfmControlStep(x, grid, p, v_pD, v_pQ, i_fD, i_fQ, i_gD, i_gQ, gi.dp_ref, _tmpCtrlGFM);
+      for (let k = 0; k < 8; k++) dxOut[6 + k] = _tmpCtrlGFM[k];
+    }
+
+    dxOut[0] = (wb / grid.l_f) * (aux.v_iD - v_pD - grid.r_f * i_fD + grid.l_f * i_fQ);
+    dxOut[1] = (wb / grid.l_f) * (aux.v_iQ - v_pQ - grid.r_f * i_fQ - grid.l_f * i_fD);
+    dxOut[2] = (wb / grid.c_f) * (i_cD + grid.c_f * v_cQ);
+    dxOut[3] = (wb / grid.c_f) * (i_cQ - grid.c_f * v_cD);
+    dxOut[4] = (wb / gd.x_g) * (v_pD - gi.v_gD - gd.r_g * i_gD + gd.x_g * i_gQ);
+    dxOut[5] = (wb / gd.x_g) * (v_pQ - gi.v_gQ - gd.r_g * i_gQ - gd.x_g * i_gD);
+
+    aux.p_pcc = v_pD * i_gD + v_pQ * i_gQ;
+    aux.q_pcc = v_pQ * i_gD - v_pD * i_gQ;
+    aux.v_pD = v_pD;
+    aux.v_pQ = v_pQ;
+    aux.i_gD = i_gD;
+    aux.i_gQ = i_gQ;
+    aux.v_gD = gi.v_gD;
+    aux.v_gQ = gi.v_gQ;
+    aux.theta_g = gi.theta_g;
+    aux.delta_rel_rad = x[6] - gi.theta_g;
+    aux.df_g_hz = gi.df_g;
+    aux.scr_eff = gi.scr_eff;
+    aux.event_active = gi.active;
+    return aux;
+  }
+
+  // -------------------------------------------------------------------------
+  // Steady-State Equilibrium Finders
+  // -------------------------------------------------------------------------
+  function polishEquilibrium(x0, rhsFn) {
+    const n = x0.length;
+    const x = new Float64Array(x0);
+    const fx = new Float64Array(n);
+    const fxp = new Float64Array(n);
+    const xp = new Float64Array(n);
+    const xn = new Float64Array(n);
+    const J = new Float64Array(n * n);
+    const negFx = new Float64Array(n);
+    const eps = 1e-7;
+
+    const infNorm = (arr) => {
+      let m = 0.0;
+      for (let i = 0; i < arr.length; i++) {
+        const v = Math.abs(arr[i]);
+        if (v > m) m = v;
+      }
+      return m;
+    };
+
+    for (let iter = 0; iter < 20; iter++) {
+      rhsFn(x, fx);
+      const norm = infNorm(fx);
+      if (norm < 1e-10) return { x, ok: true };
+      for (let j = 0; j < n; j++) {
+        xp.set(x);
+        xp[j] += eps;
+        rhsFn(xp, fxp);
+        for (let i = 0; i < n; i++) {
+          J[i * n + j] = (fxp[i] - fx[i]) / eps;
+        }
+      }
+      for (let i = 0; i < n; i++) negFx[i] = -fx[i];
+      const dx = LA.solveReal(J, negFx, n);
+      if (!dx) return { x, ok: false };
+
+      let alpha = 1.0;
+      let accepted = false;
+      for (let ls = 0; ls < 8; ls++) {
+        for (let i = 0; i < n; i++) xn[i] = x[i] + alpha * dx[i];
+        rhsFn(xn, fxp);
+        if (infNorm(fxp) < norm) {
+          x.set(xn);
+          accepted = true;
+          break;
+        }
+        alpha *= 0.5;
+      }
+      if (!accepted) {
+        for (let i = 0; i < n; i++) x[i] += alpha * dx[i];
+      }
+    }
+    rhsFn(x, fx);
+    return { x, ok: infNorm(fx) < 1e-6 };
+  }
+
+  function cDiv(ar, ai, br, bi) {
+    const d = br * br + bi * bi + 1e-30;
+    return [(ar * br + ai * bi) / d, (ai * br - ar * bi) / d];
+  }
+
+  function solvePccPowerFlow(grid, p_ref, q_ref, k_qv) {
+    const gd = gridDerived(grid);
+    let vpD = grid.v_g;
+    let vpQ = Math.min(0.5, (p_ref * gd.x_g) / Math.max(grid.v_g, 0.5));
+    let ok = false;
+
+    const evalRes = (d, q) => {
+      const ig = cDiv(d - grid.v_g, q, gd.r_g, gd.x_g);
+      const P = d * ig[0] + q * ig[1];
+      const Q = q * ig[0] - d * ig[1];
+      const q_tgt = q_ref + k_qv * (grid.v_g - Math.hypot(d, q));
+      return [P - p_ref, Q - q_tgt, ig[0], ig[1]];
+    };
+
+    for (let it = 0; it < 50; it++) {
+      const r0 = evalRes(vpD, vpQ);
+      if (Math.hypot(r0[0], r0[1]) < 1e-11) {
+        ok = true;
+        break;
+      }
+      const eps = 1e-7;
+      const rd = evalRes(vpD + eps, vpQ);
+      const rq = evalRes(vpD, vpQ + eps);
+      const j11 = (rd[0] - r0[0]) / eps, j21 = (rd[1] - r0[1]) / eps;
+      const j12 = (rq[0] - r0[0]) / eps, j22 = (rq[1] - r0[1]) / eps;
+      const det = j11 * j22 - j12 * j21;
+      if (Math.abs(det) < 1e-12) break;
+      const dD = -(j22 * r0[0] - j12 * r0[1]) / det;
+      const dQ = -(-j21 * r0[0] + j11 * r0[1]) / det;
+      const step = Math.min(1.0, 0.25 / Math.max(Math.hypot(dD, dQ), 1e-9));
+      vpD += step * dD;
+      vpQ += step * dQ;
+    }
+    const ig = cDiv(vpD - grid.v_g, vpQ, gd.r_g, gd.x_g);
+    return { vpD, vpQ, igD: ig[0], igQ: ig[1], ok };
+  }
+
+  function gflEquilibrium(grid, p) {
+    const pf = solvePccPowerFlow(grid, p.p_ref, p.q_ref, p.k_qv);
+    const vc = cDiv(pf.vpD, pf.vpQ, 1.0, grid.r_d * grid.c_f);
+    const icD = -grid.c_f * vc[1];
+    const icQ = grid.c_f * vc[0];
+    const ifD = pf.igD + icD;
+    const ifQ = pf.igQ + icQ;
+
+    const delta = Math.atan2(pf.vpQ, pf.vpD);
+    const c = Math.cos(delta), s = Math.sin(delta);
+    const vpd = pf.vpD * c + pf.vpQ * s;
+    const vpq = -pf.vpD * s + pf.vpQ * c;
+    const ifd = ifD * c + ifQ * s;
+    const ifq = -ifD * s + ifQ * c;
+
+    const viD = pf.vpD + grid.r_f * ifD - grid.l_f * ifQ;
+    const viQ = pf.vpQ + grid.r_f * ifQ + grid.l_f * ifD;
+    const vid = viD * c + viQ * s;
+    const viq = -viD * s + viQ * c;
+
+    const x_id = vid - p.k_ff * vpd + grid.l_f * ifq;
+    const x_iq = viq - p.k_ff * vpq - grid.l_f * ifd;
+
+    const xInit = new Float64Array([
+      ifD, ifQ, vc[0], vc[1], pf.igD, pf.igQ,
+      delta, 0.0, Math.hypot(pf.vpD, pf.vpQ),
+      ifd, ifq, x_id, x_iq, vpd, vpq,
+    ]);
+    const res = polishEquilibrium(xInit, (xv, dx) => gflRHS(0.0, xv, grid, p, null, dx));
+    return { x: res.x, ok: pf.ok && res.ok };
+  }
+
+  function gfmEquilibrium(grid, p) {
+    const gd = gridDerived(grid);
+    const rTot = gd.r_g + p.r_v;
+    const xTot = gd.x_g + p.x_v;
+    let delta = Math.min(0.7, (p.p_ref * Math.hypot(rTot, xTot)) / Math.max(grid.v_g * p.v_ref, 0.4));
+    let eMag = p.v_ref;
+    let ok = false;
+
+    const evalRes = (dVal, eVal) => {
+      const eD = eVal * Math.cos(dVal);
+      const eQ = eVal * Math.sin(dVal);
+      const ig = cDiv(eD - grid.v_g, eQ, rTot, xTot);
+      const vpD = grid.v_g + gd.r_g * ig[0] - gd.x_g * ig[1];
+      const vpQ = gd.r_g * ig[1] + gd.x_g * ig[0];
+      const P = vpD * ig[0] + vpQ * ig[1];
+      const Q = vpQ * ig[0] - vpD * ig[1];
+      return [P - p.p_ref, eVal - (p.v_ref + p.k_q * (p.q_ref - Q)), vpD, vpQ, ig[0], ig[1], P, Q];
+    };
+
+    for (let it = 0; it < 50; it++) {
+      const r0 = evalRes(delta, eMag);
+      if (Math.hypot(r0[0], r0[1]) < 1e-11) {
+        ok = true;
+        break;
+      }
+      const eps = 1e-7;
+      const rd = evalRes(delta + eps, eMag);
+      const re = evalRes(delta, eMag + eps);
+      const j11 = (rd[0] - r0[0]) / eps, j21 = (rd[1] - r0[1]) / eps;
+      const j12 = (re[0] - r0[0]) / eps, j22 = (re[1] - r0[1]) / eps;
+      const det = j11 * j22 - j12 * j21;
+      if (Math.abs(det) < 1e-12) break;
+      const dd = -(j22 * r0[0] - j12 * r0[1]) / det;
+      const de = -(-j21 * r0[0] + j11 * r0[1]) / det;
+      const step = Math.min(1.0, 0.25 / Math.max(Math.hypot(dd, de), 1e-9));
+      delta += step * dd;
+      eMag = Math.max(0.6, Math.min(1.25, eMag + step * de));
+    }
+
+    const rF = evalRes(delta, eMag);
+    const vpD = rF[2], vpQ = rF[3], igD = rF[4], igQ = rF[5], pVal = rF[6], qVal = rF[7];
+    const vc = cDiv(vpD, vpQ, 1.0, grid.r_d * grid.c_f);
+    const ifD = igD - grid.c_f * vc[1];
+    const ifQ = igQ + grid.c_f * vc[0];
+
+    const c = Math.cos(delta), s = Math.sin(delta);
+    const ifd = ifD * c + ifQ * s;
+    const ifq = -ifD * s + ifQ * c;
+
+    let xInit;
+    if (p.variant === "droop_dvc") {
+      xInit = new Float64Array([
+        ifD, ifQ, vc[0], vc[1], igD, igQ,
+        delta, pVal, qVal, ifd, ifq,
+      ]);
+    } else {
+      const viD = vpD + grid.r_f * ifD - grid.l_f * ifQ;
+      const viQ = vpQ + grid.r_f * ifQ + grid.l_f * ifD;
+      const vid = viD * c + viQ * s;
+      const viq = -viD * s + viQ * c;
+
+      const x_id = vid + grid.l_f * ifq;
+      const x_iq = viq - grid.l_f * ifd;
+
+      xInit = new Float64Array([
+        ifD, ifQ, vc[0], vc[1], igD, igQ,
+        delta, 0.0, pVal, qVal,
+        ifd, ifq, x_id, x_iq,
+      ]);
+    }
+    const res = polishEquilibrium(xInit, (xv, dx) => gfmRHS(0.0, xv, grid, p, null, dx));
+    return { x: res.x, ok: ok && res.ok };
+  }
+
+  // -------------------------------------------------------------------------
+  // Exact Small-Signal Impedance, GNC Nyquist, Bode, Eigenvalues & Participation
+  // -------------------------------------------------------------------------
+  function openPccSubsystem(mode, xSub, v_pD, v_pQ, grid, p, dxOut) {
+    const wb = TWO_PI * grid.f_nom;
+    const i_fD = xSub[0], i_fQ = xSub[1];
+    const v_cD = xSub[2], v_cQ = xSub[3];
+
+    const i_cD = (v_pD - v_cD) / grid.r_d;
+    const i_cQ = (v_pQ - v_cQ) / grid.r_d;
+    const i_gD = i_fD - i_cD;
+    const i_gQ = i_fQ - i_cQ;
+
+    let aux;
+    if (mode === "gfl") {
+      const xf = new Float64Array(15);
+      for (let i = 0; i < 4; i++) xf[i] = xSub[i];
+      xf[4] = i_gD; xf[5] = i_gQ;
+      for (let i = 0; i < 9; i++) xf[6 + i] = xSub[4 + i];
+      aux = gflControlStep(xf, grid, p, v_pD, v_pQ, i_fD, i_fQ, 0.0, _tmpCtrlGFL);
+      for (let i = 0; i < 9; i++) dxOut[4 + i] = _tmpCtrlGFL[i];
+    } else if (p.variant === "droop_dvc") {
+      const xf = new Float64Array(11);
+      for (let i = 0; i < 4; i++) xf[i] = xSub[i];
+      xf[4] = i_gD; xf[5] = i_gQ;
+      for (let i = 0; i < 5; i++) xf[6 + i] = xSub[4 + i];
+      aux = gfmDroopControlStep(xf, grid, p, v_pD, v_pQ, i_fD, i_fQ, i_gD, i_gQ, 0.0, _tmpCtrlDroop);
+      for (let i = 0; i < 5; i++) dxOut[4 + i] = _tmpCtrlDroop[i];
+    } else {
+      const xf = new Float64Array(14);
+      for (let i = 0; i < 4; i++) xf[i] = xSub[i];
+      xf[4] = i_gD; xf[5] = i_gQ;
+      for (let i = 0; i < 8; i++) xf[6 + i] = xSub[4 + i];
+      aux = gfmControlStep(xf, grid, p, v_pD, v_pQ, i_fD, i_fQ, i_gD, i_gQ, 0.0, _tmpCtrlGFM);
+      for (let i = 0; i < 8; i++) dxOut[4 + i] = _tmpCtrlGFM[i];
+    }
+
+    dxOut[0] = (wb / grid.l_f) * (aux.v_iD - v_pD - grid.r_f * i_fD + grid.l_f * i_fQ);
+    dxOut[1] = (wb / grid.l_f) * (aux.v_iQ - v_pQ - grid.r_f * i_fQ - grid.l_f * i_fD);
+    dxOut[2] = (wb / grid.c_f) * (i_cD + grid.c_f * v_cQ);
+    dxOut[3] = (wb / grid.c_f) * (i_cQ - grid.c_f * v_cD);
+    return [i_gD, i_gQ];
+  }
+
+  function analyzeSmallSignal(mode, grid, p, nFreqs, eigenvaluesOnly) {
+    const N_F = nFreqs || 110;
+    const eq = mode === "gfl" ? gflEquilibrium(grid, p) : gfmEquilibrium(grid, p);
+    const x0 = eq.x;
+    const n = x0.length;
+    const names = stateNamesFor(mode, p);
+
+    // 1. Closed-loop Jacobian & eigenvalues
+    const Acl = new Float64Array(n * n);
+    const xp = new Float64Array(n);
+    const xm = new Float64Array(n);
+    const fp = new Float64Array(n);
+    const fm = new Float64Array(n);
+    const eps = 1e-6;
+    const rhsFn = mode === "gfl"
+      ? (xv, out) => gflRHS(0.0, xv, grid, p, null, out)
+      : (xv, out) => gfmRHS(0.0, xv, grid, p, null, out);
+
+    for (let j = 0; j < n; j++) {
+      xp.set(x0); xm.set(x0);
+      xp[j] += eps; xm[j] -= eps;
+      rhsFn(xp, fp); rhsFn(xm, fm);
+      for (let i = 0; i < n; i++) {
+        Acl[i * n + j] = (fp[i] - fm[i]) / (2.0 * eps);
+      }
+    }
+    const eigs = LA.eigvalsReal(Acl, n);
+    const maxReal = eigs.length ? eigs[0].re : 0.0;
+    const domEig = eigs[0] || { re: 0, im: 0 };
+    const domFreqHz = Math.abs(domEig.im) / TWO_PI;
+    const domMag = Math.hypot(domEig.re, domEig.im);
+    const domZeta = domMag > 1e-9 ? -domEig.re / domMag : 1.0;
+
+    // Dominant oscillatory mode closest to the imaginary axis in the sub-synchronous/control band (0.2 - 120 Hz)
+    let oscEigs = eigs.filter((e) => e.im > 1.2 && e.im < TWO_PI * 120.0);
+    if (!oscEigs.length) oscEigs = eigs.filter((e) => e.im > 1.0);
+    let leastDamped = domEig;
+    if (oscEigs.length) {
+      leastDamped = oscEigs.reduce((best, cur) => (cur.re > best.re ? cur : best));
+    }
+    const ldFreqHz = Math.abs(leastDamped.im) / TWO_PI;
+    const ldMag = Math.hypot(leastDamped.re, leastDamped.im);
+    const ldZeta = ldMag > 1e-9 ? -leastDamped.re / ldMag : 1.0;
+
+    if (eigenvaluesOnly) {
+      const status = !eq.ok || maxReal > 0.05
+        ? "UNSTABLE"
+        : (maxReal > -1.0 || (domZeta < 0.08 && domFreqHz > 0.3) ? "MARGINAL" : "STABLE");
+      return {
+        mode,
+        eq_ok: eq.ok,
+        status,
+        eigs,
+        max_real: maxReal,
+        dom_freq_hz: domFreqHz,
+        dom_zeta: domZeta,
+        least_damped_freq_hz: ldFreqHz,
+        least_damped_zeta: ldZeta,
+      };
+    }
+
+    // Modal participation factors for dominant oscillatory mode
+    const pfVec = LA.participationForEigenvalue(Acl, n, leastDamped);
+    const dominantParticipation = [];
+    for (let i = 0; i < n; i++) {
+      dominantParticipation.push({ state: names[i], factor: pfVec[i] });
+    }
+    dominantParticipation.sort((a, b) => b.factor - a.factor);
+
+    // 2. Open-PCC subsystem linearization for exact Y_inv(jw) & Z_inv(jw)
+    const i_cD0 = x0[0] - x0[4];
+    const i_cQ0 = x0[1] - x0[5];
+    const vpD0 = x0[2] + grid.r_d * i_cD0;
+    const vpQ0 = x0[3] + grid.r_d * i_cQ0;
+    const thetaP0 = Math.atan2(vpQ0, vpD0);
+
+    const ns = n - 2;
+    const xSub0 = new Float64Array(ns);
+    for (let i = 0; i < 4; i++) xSub0[i] = x0[i];
+    for (let i = 4; i < ns; i++) xSub0[i] = x0[i + 2];
+
+    const As = new Float64Array(ns * ns);
+    const Bs = new Float64Array(ns * 2);
+    const Cs = new Float64Array(2 * ns);
+    const Ds = new Float64Array(4);
+    const xsp = new Float64Array(ns);
+    const xsm = new Float64Array(ns);
+    const fsp = new Float64Array(ns);
+    const fsm = new Float64Array(ns);
+
+    for (let j = 0; j < ns; j++) {
+      xsp.set(xSub0); xsm.set(xSub0);
+      xsp[j] += eps; xsm[j] -= eps;
+      const yp = openPccSubsystem(mode, xsp, vpD0, vpQ0, grid, p, fsp);
+      const ym = openPccSubsystem(mode, xsm, vpD0, vpQ0, grid, p, fsm);
+      for (let i = 0; i < ns; i++) As[i * ns + j] = (fsp[i] - fsm[i]) / (2.0 * eps);
+      Cs[0 * ns + j] = (yp[0] - ym[0]) / (2.0 * eps);
+      Cs[1 * ns + j] = (yp[1] - ym[1]) / (2.0 * eps);
+    }
+    for (let k = 0; k < 2; k++) {
+      const vpDp = vpD0 + (k === 0 ? eps : 0), vpQp = vpQ0 + (k === 1 ? eps : 0);
+      const vpDm = vpD0 - (k === 0 ? eps : 0), vpQm = vpQ0 - (k === 1 ? eps : 0);
+      const yp = openPccSubsystem(mode, xSub0, vpDp, vpQp, grid, p, fsp);
+      const ym = openPccSubsystem(mode, xSub0, vpDm, vpQm, grid, p, fsm);
+      for (let i = 0; i < ns; i++) Bs[i * 2 + k] = (fsp[i] - fsm[i]) / (2.0 * eps);
+      Ds[0 * 2 + k] = (yp[0] - ym[0]) / (2.0 * eps);
+      Ds[1 * 2 + k] = (yp[1] - ym[1]) / (2.0 * eps);
+    }
+
+    // 3. Frequency sweep (0.5 Hz to 400 Hz log-spaced)
+    const freqs = new Float64Array(N_F);
+    const logMin = Math.log10(0.5);
+    const logMax = Math.log10(400.0);
+    for (let k = 0; k < N_F; k++) {
+      freqs[k] = Math.pow(10.0, logMin + ((logMax - logMin) * k) / (N_F - 1));
+    }
+
+    const gd = gridDerived(grid);
+    const c0 = Math.cos(thetaP0), s0 = Math.sin(thetaP0);
+    const Rpcc = [{ re: c0, im: 0 }, { re: s0, im: 0 }, { re: -s0, im: 0 }, { re: c0, im: 0 }];
+    const RpccT = [{ re: c0, im: 0 }, { re: -s0, im: 0 }, { re: s0, im: 0 }, { re: c0, im: 0 }];
+
+    const Mre = new Float64Array(ns * ns);
+    const Mim = new Float64Array(ns * ns);
+    const Bim = new Float64Array(ns * 2); // all zeros
+
+    const lam1 = new Array(N_F);
+    const lam2 = new Array(N_F);
+    const zdd = new Array(N_F);
+    const zqq = new Array(N_F);
+    const zgdd = new Array(N_F);
+
+    let prev1 = null, prev2 = null;
+    let vectorMargin = 1e9;
+
+    for (let k = 0; k < N_F; k++) {
+      const w = TWO_PI * freqs[k];
+      for (let i = 0; i < ns * ns; i++) {
+        Mre[i] = -As[i];
+        Mim[i] = 0.0;
+      }
+      for (let i = 0; i < ns; i++) Mim[i * ns + i] = w;
+
+      const sol = LA.solveComplexMulti(Mre, Mim, Bs, Bim, ns, 2);
+      if (!sol) {
+        lam1[k] = { re: 0, im: 0 };
+        lam2[k] = { re: 0, im: 0 };
+        zdd[k] = { re: 1, im: 0 };
+        zqq[k] = { re: 1, im: 0 };
+        zgdd[k] = { re: gd.r_g, im: 0 };
+        continue;
+      }
+
+      // Y_inv = -(C * sol + D)
+      const Yinv = new Array(4);
+      for (let r = 0; r < 2; r++) {
+        for (let col = 0; col < 2; col++) {
+          let sr = Ds[r * 2 + col];
+          let si = 0.0;
+          for (let j = 0; j < ns; j++) {
+            const cval = Cs[r * ns + j];
+            sr += cval * sol.re[j * 2 + col];
+            si += cval * sol.im[j * 2 + col];
+          }
+          Yinv[r * 2 + col] = { re: -sr, im: -si };
+        }
+      }
+
+      const Zinv = LA.inv2x2Complex(Yinv);
+      const Zg = [
+        { re: gd.r_g, im: (w * gd.x_g) / gd.wb },
+        { re: -gd.x_g, im: 0.0 },
+        { re: gd.x_g, im: 0.0 },
+        { re: gd.r_g, im: (w * gd.x_g) / gd.wb },
+      ];
+
+      const ZinvPcc = LA.mul2x2Complex(LA.mul2x2Complex(Rpcc, Zinv), RpccT);
+      const ZgPcc = LA.mul2x2Complex(LA.mul2x2Complex(Rpcc, Zg), RpccT);
+      zdd[k] = ZinvPcc[0];
+      zqq[k] = ZinvPcc[3];
+      zgdd[k] = ZgPcc[0];
+
+      const L = mode === "gfl"
+        ? LA.mul2x2Complex(Zg, Yinv)
+        : LA.mul2x2Complex(LA.inv2x2Complex(Zg), Zinv);
+
+      // 2x2 complex eigenvalues
+      const trRe = L[0].re + L[3].re;
+      const trIm = L[0].im + L[3].im;
+      const detRe = (L[0].re * L[3].re - L[0].im * L[3].im) - (L[1].re * L[2].re - L[1].im * L[2].im);
+      const detIm = (L[0].re * L[3].im + L[0].im * L[3].re) - (L[1].re * L[2].im + L[1].im * L[2].re);
+      const discRe = (trRe * trRe - trIm * trIm) - 4.0 * detRe;
+      const discIm = 2.0 * trRe * trIm - 4.0 * detIm;
+      const sq = LA.csqrt(discRe, discIm);
+
+      let e1 = { re: 0.5 * (trRe + sq.re), im: 0.5 * (trIm + sq.im) };
+      let e2 = { re: 0.5 * (trRe - sq.re), im: 0.5 * (trIm - sq.im) };
+
+      if (prev1) {
+        const dSame = Math.hypot(e1.re - prev1.re, e1.im - prev1.im) + Math.hypot(e2.re - prev2.re, e2.im - prev2.im);
+        const dSwap = Math.hypot(e2.re - prev1.re, e2.im - prev1.im) + Math.hypot(e1.re - prev2.re, e1.im - prev2.im);
+        if (dSwap < dSame) {
+          const tmp = e1; e1 = e2; e2 = tmp;
+        }
+      }
+      lam1[k] = e1;
+      lam2[k] = e2;
+      prev1 = e1; prev2 = e2;
+
+      const d1 = Math.hypot(e1.re + 1.0, e1.im);
+      const d2 = Math.hypot(e2.re + 1.0, e2.im);
+      if (d1 < vectorMargin) vectorMargin = d1;
+      if (d2 < vectorMargin) vectorMargin = d2;
+    }
+
+    // Phase margin near unit circle crossing
+    let pmDeg = 180.0;
+    let pmFreqHz = 0.0;
+    for (const branch of [lam1, lam2]) {
+      for (let k = 0; k < N_F - 1; k++) {
+        const m0 = Math.hypot(branch[k].re, branch[k].im);
+        const m1 = Math.hypot(branch[k + 1].re, branch[k + 1].im);
+        if ((m0 - 1.0) * (m1 - 1.0) <= 0.0) {
+          const den = Math.abs(m1 - m0);
+          const frac = den > 1e-12 ? Math.abs(1.0 - m0) / den : 0.5;
+          const re = branch[k].re + frac * (branch[k + 1].re - branch[k].re);
+          const im = branch[k].im + frac * (branch[k + 1].im - branch[k].im);
+          const ang = Math.atan2(im, re) * RAD2DEG;
+          const pm = 180.0 - Math.abs(ang);
+          if (pm < pmDeg) {
+            pmDeg = pm;
+            pmFreqHz = freqs[k] + frac * (freqs[k + 1] - freqs[k]);
+          }
+        }
+      }
+    }
+
+    let status, pmSigned;
+    if (!eq.ok || maxReal > 0.05) {
+      status = "UNSTABLE";
+      pmSigned = pmDeg < 45.0 ? -Math.abs(pmDeg) : pmDeg;
+    } else if (maxReal > -1.0 || (domZeta < 0.08 && domFreqHz > 0.3)) {
+      status = "MARGINAL";
+      pmSigned = pmDeg;
+    } else {
+      status = "STABLE";
+      pmSigned = pmDeg;
+    }
+
+    return {
+      mode,
+      eq_ok: eq.ok,
+      status,
+      x0,
+      eigs,
+      max_real: maxReal,
+      dom_freq_hz: domFreqHz,
+      dom_zeta: domZeta,
+      least_damped_freq_hz: ldFreqHz,
+      least_damped_zeta: ldZeta,
+      dominant_eig: leastDamped,
+      dominant_participation: dominantParticipation,
+      state_names: names,
+      vector_margin: vectorMargin,
+      phase_margin_deg: pmSigned,
+      pm_freq_hz: pmFreqHz,
+      freqs_hz: freqs,
+      lam1,
+      lam2,
+      z_dd: zdd,
+      z_qq: zqq,
+      z_g_dd: zgdd,
+    };
+  }
+
+  // -------------------------------------------------------------------------
+  // Real-Time Twin-Inverter Simulation Session (GFL + GFM simultaneously)
+  // -------------------------------------------------------------------------
+  class TwinLabSimulator {
+    constructor(grid, gfl, gfm) {
+      this.grid = Object.assign(defaultGrid(), grid || {});
+      this.gfl = Object.assign(defaultGFL(), gfl || {});
+      this.gfm = Object.assign(defaultGFM(), gfm || {});
+      this.dt = 1e-4; // 100 us = 10 kHz RK4 integration
+      this.event = null;
+      this.t = 0.0;
+      this.maxSamples = 1800; // 3.6 s window at 500 Hz display sampling
+      this.sampleStride = 20; // record every 2 ms (500 Hz)
+      this._stepCounter = 0;
+
+      // Scratch buffers sized for max state count (15 for GFL, 14 for GFM)
+      this._k1_l = new Float64Array(15); this._k2_l = new Float64Array(15);
+      this._k3_l = new Float64Array(15); this._k4_l = new Float64Array(15);
+      this._xt_l = new Float64Array(15);
+      this._k1_m = new Float64Array(14); this._k2_m = new Float64Array(14);
+      this._k3_m = new Float64Array(14); this._k4_m = new Float64Array(14);
+      this._xt_m = new Float64Array(14);
+      this.lastInjectedEvent = null;
+
+      this.reset();
+    }
+
+    reset() {
+      const eqL = gflEquilibrium(this.grid, this.gfl);
+      const eqM = gfmEquilibrium(this.grid, this.gfm);
+      this.xGFL = new Float64Array(eqL.x);
+      this.xGFM = new Float64Array(eqM.x);
+      this.nGFM = this.xGFM.length;
+      this.t = 0.0;
+      this.event = null;
+      this._stepCounter = 0;
+      this.gflDiverged = false;
+      this.gfmDiverged = false;
+      this.eventMarkers = [];
+
+      // Ring buffer arrays (history)
+      this.history = {
+        t: [],
+        f_gfl: [], f_gfm: [], f_grid: [],
+        p_gfl: [], p_gfm: [],
+        q_gfl: [], q_gfm: [],
+        vp_gfl: [], vp_gfm: [],
+        ig_gfl: [], ig_gfm: [],
+        delta_gfl: [], delta_gfm: [],
+        df_gfl: [], df_gfm: [],
+        va_gfl: [], vb_gfl: [], vc_gfl: [],
+        va_gfm: [], vb_gfm: [], vc_gfm: [],
+        ia_gfl: [], ib_gfl: [], ic_gfl: [],
+        ia_gfm: [], ib_gfm: [], ic_gfm: [],
+      };
+
+      this.latestGFL = gflRHS(0.0, this.xGFL, this.grid, this.gfl, null, this._k1_l);
+      this.latestGFM = gfmRHS(0.0, this.xGFM, this.grid, this.gfm, null, this._k1_m);
+      this._recordSample();
+    }
+
+    injectEvent(ev) {
+      this.event = Object.assign({ t_start: this.t + 0.002 }, ev);
+      this.lastInjectedEvent = Object.assign({}, ev);
+      delete this.lastInjectedEvent.t_start;
+      this.eventMarkers.push({ t: this.event.t_start, kind: this.event.kind });
+      if (this.eventMarkers.length > 12) this.eventMarkers.shift();
+    }
+
+    exportCaseJSON(meta) {
+      const ev = this.lastInjectedEvent ? Object.assign({ t_start: 0.25 }, this.lastInjectedEvent) : { kind: "none" };
+      return {
+        schema: "weak-grid-lab/case/v1",
+        metadata: {
+          exported_at: new Date().toISOString(),
+          preset: (meta && meta.preset) || "custom",
+          notes: (meta && meta.notes) || "",
+        },
+        solver: {
+          dt: this.dt,
+          viewMode: (meta && meta.viewMode) || "twin",
+          gfmVariant: this.gfm.variant || "vsg_va",
+        },
+        grid: Object.assign({}, this.grid),
+        gfl: Object.assign({}, this.gfl),
+        gfm: Object.assign({}, this.gfm),
+        event: ev,
+      };
+    }
+
+    importCaseJSON(payload) {
+      if (!payload || typeof payload !== "object") throw new Error("Invalid case JSON");
+      if (payload.grid) Object.assign(this.grid, defaultGrid(), payload.grid);
+      if (payload.gfl) Object.assign(this.gfl, defaultGFL(), payload.gfl);
+      if (payload.gfm) Object.assign(this.gfm, defaultGFM(), payload.gfm);
+      if (payload.solver && payload.solver.gfmVariant && (!payload.gfm || !payload.gfm.variant)) {
+        this.gfm.variant = payload.solver.gfmVariant;
+      }
+      if (payload.solver && typeof payload.solver.dt === "number" && payload.solver.dt >= 2e-5 && payload.solver.dt <= 5e-4) {
+        this.dt = payload.solver.dt;
+      }
+      this.reset();
+      return {
+        viewMode: (payload.solver && payload.solver.viewMode) || "twin",
+        preset: (payload.metadata && payload.metadata.preset) || "custom",
+        event: payload.event || null,
+      };
+    }
+
+    _rk4StepOne(x, n, rhsFn, k1, k2, k3, k4, xt) {
+      const dt = this.dt;
+      const t = this.t;
+      const aux = rhsFn(t, x, k1);
+      for (let i = 0; i < n; i++) xt[i] = x[i] + 0.5 * dt * k1[i];
+      rhsFn(t + 0.5 * dt, xt, k2);
+      for (let i = 0; i < n; i++) xt[i] = x[i] + 0.5 * dt * k2[i];
+      rhsFn(t + 0.5 * dt, xt, k3);
+      for (let i = 0; i < n; i++) xt[i] = x[i] + dt * k3[i];
+      rhsFn(t + dt, xt, k4);
+      const dt6 = dt / 6.0;
+      for (let i = 0; i < n; i++) {
+        x[i] += dt6 * (k1[i] + 2.0 * k2[i] + 2.0 * k3[i] + k4[i]);
+      }
+      return aux;
+    }
+
+    stepDuration(simSeconds) {
+      const nSteps = Math.max(1, Math.round(simSeconds / this.dt));
+      const rhsL = (tt, xv, out) => gflRHS(tt, xv, this.grid, this.gfl, this.event, out);
+      const rhsM = (tt, xv, out) => gfmRHS(tt, xv, this.grid, this.gfm, this.event, out);
+
+      for (let s = 0; s < nSteps; s++) {
+        if (!this.gflDiverged) {
+          this.latestGFL = this._rk4StepOne(
+            this.xGFL, 15, rhsL, this._k1_l, this._k2_l, this._k3_l, this._k4_l, this._xt_l
+          );
+          for (let i = 0; i < 15; i++) {
+            if (!Number.isFinite(this.xGFL[i]) || Math.abs(this.xGFL[i]) > 120.0) {
+              this.gflDiverged = true;
+              break;
+            }
+          }
+        }
+        if (!this.gfmDiverged) {
+          this.latestGFM = this._rk4StepOne(
+            this.xGFM, this.nGFM, rhsM, this._k1_m, this._k2_m, this._k3_m, this._k4_m, this._xt_m
+          );
+          for (let i = 0; i < this.nGFM; i++) {
+            if (!Number.isFinite(this.xGFM[i]) || Math.abs(this.xGFM[i]) > 120.0) {
+              this.gfmDiverged = true;
+              break;
+            }
+          }
+        }
+        this.t += this.dt;
+        this._stepCounter++;
+        if (this._stepCounter >= this.sampleStride) {
+          this._stepCounter = 0;
+          this._recordSample();
+        }
+      }
+    }
+
+    _abcFromDQ(d, q, wt) {
+      const a = d * Math.cos(wt) - q * Math.sin(wt);
+      const b = d * Math.cos(wt - TWO_PI / 3.0) - q * Math.sin(wt - TWO_PI / 3.0);
+      const c = d * Math.cos(wt + TWO_PI / 3.0) - q * Math.sin(wt + TWO_PI / 3.0);
+      return [a, b, c];
+    }
+
+    _recordSample() {
+      const h = this.history;
+      const L = this.latestGFL;
+      const M = this.latestGFM;
+      const wt = TWO_PI * this.grid.f_nom * this.t;
+
+      h.t.push(this.t);
+      h.f_gfl.push(this.gflDiverged ? NaN : L.freq_hz);
+      h.f_gfm.push(this.gfmDiverged ? NaN : M.freq_hz);
+      h.f_grid.push(this.grid.f_nom + (M.df_g_hz || 0.0));
+
+      h.p_gfl.push(this.gflDiverged ? NaN : L.p_pcc);
+      h.p_gfm.push(this.gfmDiverged ? NaN : M.p_pcc);
+      h.q_gfl.push(this.gflDiverged ? NaN : L.q_pcc);
+      h.q_gfm.push(this.gfmDiverged ? NaN : M.q_pcc);
+
+      h.vp_gfl.push(this.gflDiverged ? NaN : L.v_p_mag);
+      h.vp_gfm.push(this.gfmDiverged ? NaN : M.v_p_mag);
+      h.ig_gfl.push(this.gflDiverged ? NaN : L.i_g_mag);
+      h.ig_gfm.push(this.gfmDiverged ? NaN : M.i_g_mag);
+
+      // Wrap relative angle into [-180, 180] for clean display when oscillating
+      const wrapDeg = (rad) => {
+        let d = rad * RAD2DEG;
+        while (d > 180) d -= 360;
+        while (d < -180) d += 360;
+        return d;
+      };
+      h.delta_gfl.push(this.gflDiverged ? NaN : wrapDeg(L.delta_rel_rad));
+      h.delta_gfm.push(this.gfmDiverged ? NaN : wrapDeg(M.delta_rel_rad));
+      h.df_gfl.push(this.gflDiverged ? NaN : L.freq_hz - this.grid.f_nom - (L.df_g_hz || 0.0));
+      h.df_gfm.push(this.gfmDiverged ? NaN : M.freq_hz - this.grid.f_nom - (M.df_g_hz || 0.0));
+
+      const vL = this.gflDiverged ? [NaN, NaN, NaN] : this._abcFromDQ(L.v_pD, L.v_pQ, wt);
+      const vM = this.gfmDiverged ? [NaN, NaN, NaN] : this._abcFromDQ(M.v_pD, M.v_pQ, wt);
+      const iL = this.gflDiverged ? [NaN, NaN, NaN] : this._abcFromDQ(L.i_gD, L.i_gQ, wt);
+      const iM = this.gfmDiverged ? [NaN, NaN, NaN] : this._abcFromDQ(M.i_gD, M.i_gQ, wt);
+
+      h.va_gfl.push(vL[0]); h.vb_gfl.push(vL[1]); h.vc_gfl.push(vL[2]);
+      h.va_gfm.push(vM[0]); h.vb_gfm.push(vM[1]); h.vc_gfm.push(vM[2]);
+      h.ia_gfl.push(iL[0]); h.ib_gfl.push(iL[1]); h.ic_gfl.push(iL[2]);
+      h.ia_gfm.push(iM[0]); h.ib_gfm.push(iM[1]); h.ic_gfm.push(iM[2]);
+
+      if (h.t.length > this.maxSamples) {
+        for (const k in h) h[k].shift();
+      }
+    }
+
+    exportCSV() {
+      const h = this.history;
+      const lines = [
+        "t_s,f_gfl_Hz,f_gfm_Hz,P_gfl_pu,P_gfm_pu,Q_gfl_pu,Q_gfm_pu,Vp_gfl_pu,Vp_gfm_pu,Ig_gfl_pu,Ig_gfm_pu,delta_gfl_deg,delta_gfm_deg",
+      ];
+      for (let i = 0; i < h.t.length; i++) {
+        lines.push([
+          h.t[i].toFixed(4),
+          h.f_gfl[i].toFixed(4), h.f_gfm[i].toFixed(4),
+          h.p_gfl[i].toFixed(4), h.p_gfm[i].toFixed(4),
+          h.q_gfl[i].toFixed(4), h.q_gfm[i].toFixed(4),
+          h.vp_gfl[i].toFixed(4), h.vp_gfm[i].toFixed(4),
+          h.ig_gfl[i].toFixed(4), h.ig_gfm[i].toFixed(4),
+          h.delta_gfl[i].toFixed(3), h.delta_gfm[i].toFixed(3),
+        ].join(","));
+      }
+      return lines.join("\n");
+    }
+  }
+
+  // Curated Engineering Presets (matching python/weak_grid_lab/presets.py)
+  const PRESETS = {
+    strong_baseline: {
+      name_zh: "1. 强电网基准 (SCR=8)",
+      name_en: "1. Strong Grid (SCR=8)",
+      desc_zh: "高短路比强电网：GFL 与 GFM 相位裕度充裕，功率阶跃响应平稳。",
+      desc_en: "Stiff grid baseline: both GFL and GFM are well-damped with generous phase margin.",
+      grid: { scr: 8.0, xr_ratio: 8.0 },
+      gfl: { p_ref: 0.8, f_pll: 12.0, zeta_pll: 0.707, k_ff: 0.20, lvrt_enabled: true },
+      gfm: { p_ref: 0.8, j_virt: 6.0, d_virt: 25.0, x_v: 0.15, vi_lvrt_enabled: true, p_freeze_lvrt: true },
+      event: { kind: "p_step", dp_step: 0.20 },
+    },
+    weak_pll_instability: {
+      name_zh: "2. 弱电网 PLL 失稳 (SCR=1.35)",
+      name_en: "2. Weak Grid PLL SSO (SCR=1.35)",
+      desc_zh: "低短路比 + 高 PLL 带宽激发 GFL 18 Hz 次同步振荡失稳；GFM/VSG 自主同步相位裕度反而更高！",
+      desc_en: "Low SCR + high PLL bandwidth triggers GFL ~18 Hz SSO while GFM remains calmly stable.",
+      grid: { scr: 1.35, xr_ratio: 8.0 },
+      gfl: { p_ref: 0.85, f_pll: 35.0, zeta_pll: 0.65, k_ff: 0.20, lvrt_enabled: true },
+      gfm: { p_ref: 0.85, j_virt: 6.0, d_virt: 25.0, x_v: 0.15, vi_lvrt_enabled: true, p_freeze_lvrt: true },
+      event: { kind: "p_step", dp_step: 0.05 },
+    },
+    gfm_low_damping: {
+      name_zh: "3. 强电网低阻尼 VSG 摇摆",
+      name_en: "3. Stiff Grid VSG Swing",
+      desc_zh: "对偶失稳机制：强电网下若 VSG 阻尼 D 过小、惯量 J 过大，GFM 反现 1.7 Hz 功角发散摇摆，GFL 却很稳！",
+      desc_en: "Dual instability: on a stiff grid with tiny D & large J, GFM oscillates at ~1.7 Hz while GFL is rock-solid.",
+      grid: { scr: 8.0, xr_ratio: 10.0 },
+      gfl: { p_ref: 0.8, f_pll: 12.0, zeta_pll: 0.707, k_ff: 0.20, lvrt_enabled: true },
+      gfm: { p_ref: 0.8, j_virt: 14.0, d_virt: 1.5, x_v: 0.06, vi_lvrt_enabled: true, p_freeze_lvrt: true },
+      event: { kind: "p_step", dp_step: 0.15 },
+    },
+    lvrt_fault: {
+      name_zh: "4. 深度短路 LVRT (Vg→0.2pu)",
+      name_en: "4. Deep Fault LVRT (0.2pu)",
+      desc_zh: "250 ms 对称电压跌落：实时对比 GFL 无功电流优先穿越 vs GFM 自适应虚拟阻抗限流与暂态功角恢复。",
+      desc_en: "250 ms deep sag: compares GFL reactive-current priority vs GFM adaptive virtual impedance LVRT.",
+      grid: { scr: 3.0, xr_ratio: 7.0 },
+      gfl: { p_ref: 0.8, f_pll: 10.0, zeta_pll: 0.707, k_ff: 0.20, lvrt_enabled: true },
+      gfm: { p_ref: 0.8, j_virt: 6.0, d_virt: 25.0, x_v: 0.15, vi_lvrt_enabled: true, p_freeze_lvrt: true },
+      event: { kind: "sag", duration: 0.25, v_sag: 0.20 },
+    },
+    freq_inertia: {
+      name_zh: "5. 频率跌落与虚拟惯量 (-0.5Hz)",
+      name_en: "5. Freq Drop & Inertia (-0.5Hz)",
+      desc_zh: "电网频率以 -1.5 Hz/s 跌落：GFM 瞬间释放虚拟惯量与一次调频功率支撑电网，GFL 仅被动锁相跟随。",
+      desc_en: "-1.5 Hz/s grid frequency drop: GFM injects immediate synthetic inertia & droop power; GFL stays flat.",
+      grid: { scr: 3.0, xr_ratio: 7.0 },
+      gfl: { p_ref: 0.7, f_pll: 14.0, zeta_pll: 0.707, k_ff: 0.20, lvrt_enabled: true },
+      gfm: { p_ref: 0.7, j_virt: 8.0, d_virt: 25.0, x_v: 0.15, vi_lvrt_enabled: true, p_freeze_lvrt: true },
+      event: { kind: "freq_drop", df_hz: -0.5, rocof_hz_s: -1.5 },
+    },
+    phase_jump: {
+      name_zh: "6. 弱电网相位跳变 (-35°)",
+      name_en: "6. Weak Grid Phase Jump (-35°)",
+      desc_zh: "线路跳闸引起 -35° 电网相角突变：对比弱电网下 GFL 锁相环失步冲击 vs GFM 虚拟转子惯性缓冲。",
+      desc_en: "-35 deg grid phase jump on weak grid: compares GFL PLL loss-of-sync shock vs GFM inertial ride-through.",
+      grid: { scr: 2.0, xr_ratio: 7.0 },
+      gfl: { p_ref: 0.75, f_pll: 18.0, zeta_pll: 0.707, k_ff: 0.20, lvrt_enabled: true },
+      gfm: { p_ref: 0.75, j_virt: 6.0, d_virt: 25.0, x_v: 0.15, vi_lvrt_enabled: true, p_freeze_lvrt: true },
+      event: { kind: "phase_jump", phase_deg: -35.0 },
+    },
+  };
+
+  // -------------------------------------------------------------------------
+  // Interactive 2D Stability Boundary Heatmap (Click-to-Jump Phase Diagram)
+  // -------------------------------------------------------------------------
+  function computeStabilityHeatmap(mapKind, gridBase, gflBase, gfmBase) {
+    const nx = 16;
+    const ny = 14;
+    const xs = new Float64Array(nx);
+    const ys = new Float64Array(ny);
+    const vals = new Float64Array(nx * ny); // max Re(lambda)
+    const freqs = new Float64Array(nx * ny);
+
+    let xLabel = "", yLabel = "", xMin = 0, xMax = 1, yMin = 0, yMax = 1;
+    let mode = "gfl";
+
+    if (mapKind === "gfl_scr_pll") {
+      mode = "gfl";
+      xMin = 1.15; xMax = 5.5;
+      yMin = 4.0; yMax = 48.0;
+      xLabel = "SCR"; yLabel = "f_PLL (Hz)";
+    } else if (gfmBase.variant === "droop_dvc") {
+      mode = "gfm";
+      xMin = 1.2; xMax = 10.0;
+      yMin = 0.5; yMax = 25.0;
+      xLabel = "SCR"; yLabel = "D (pu)";
+    } else {
+      mode = "gfm";
+      xMin = 1.0; xMax = 18.0;
+      yMin = 0.5; yMax = 25.0;
+      xLabel = "J (s)"; yLabel = "D (pu)";
+    }
+
+    for (let i = 0; i < nx; i++) xs[i] = xMin + ((xMax - xMin) * i) / (nx - 1);
+    for (let j = 0; j < ny; j++) ys[j] = yMin + ((yMax - yMin) * j) / (ny - 1);
+
+    const gTmp = Object.assign({}, gridBase);
+    const lTmp = Object.assign({}, gflBase);
+    const mTmp = Object.assign({}, gfmBase);
+
+    for (let j = 0; j < ny; j++) {
+      for (let i = 0; i < nx; i++) {
+        if (mapKind === "gfl_scr_pll") {
+          gTmp.scr = xs[i];
+          lTmp.f_pll = ys[j];
+        } else if (gfmBase.variant === "droop_dvc") {
+          gTmp.scr = xs[i];
+          mTmp.d_virt = ys[j];
+        } else {
+          mTmp.j_virt = xs[i];
+          mTmp.d_virt = ys[j];
+        }
+        const an = analyzeSmallSignal(mode, gTmp, mode === "gfl" ? lTmp : mTmp, 2, true);
+        vals[j * nx + i] = an.eq_ok ? an.max_real : 80.0;
+        freqs[j * nx + i] = an.least_damped_freq_hz;
+      }
+    }
+
+    return {
+      mapKind,
+      mode,
+      variant: gfmBase.variant,
+      nx, ny, xs, ys, vals, freqs,
+      xMin, xMax, yMin, yMax,
+      xLabel, yLabel,
+    };
+  }
+
+  global.LabPhysics = {
+    defaultGrid,
+    defaultGFL,
+    defaultGFM,
+    STATE_LABELS,
+    stateNamesFor,
+    gridDerived,
+    gflRHS,
+    gfmRHS,
+    gflEquilibrium,
+    gfmEquilibrium,
+    analyzeSmallSignal,
+    computeStabilityHeatmap,
+    TwinLabSimulator,
+    PRESETS,
+  };
+})(typeof window !== "undefined" ? window : globalThis);
+
+</script>
+<script>
+// === js/charts.js ===
+/**
+ * High-DPI HTML5 Canvas 2D Precision Scientific Instruments for Weak Grid & GFM/VSG Lab:
+ * 1. Multi-Channel Digital Oscilloscope (dq RMS/Power/Freq + 3-phase instantaneous abc EMT)
+ * 2. Power-Angle Phase Portrait (delta vs df) & P-delta Static/Transient Curve
+ * 3. Synchronous-Frame Real-Time Phasor Diagram
+ * 4. Impedance Stability Analyzer (Generalized Nyquist / Impedance Bode / s-Plane Eigenvalues)
+ */
+
+(function (global) {
+  "use strict";
+
+  const COLORS = {
+    bg: "#0a0f17",
+    bgPanel: "#0d1420",
+    grid: "rgba(148, 163, 184, 0.11)",
+    gridMajor: "rgba(148, 163, 184, 0.22)",
+    axis: "rgba(148, 163, 184, 0.45)",
+    text: "#cbd5e1",
+    textDim: "#64748b",
+    gfm: "#38bdf8",       // Cyan-blue for Grid-Forming / VSG
+    gfmSoft: "rgba(56, 189, 248, 0.45)",
+    gfl: "#fb923c",       // Amber-orange for Grid-Following
+    gflSoft: "rgba(251, 146, 60, 0.45)",
+    gridRef: "#34d399",   // Emerald for Grid reference
+    danger: "#f43f5e",    // Crimson for instability / fault / limits
+    dangerFill: "rgba(244, 63, 94, 0.11)",
+    warn: "#facc15",
+    phaseA: "#f87171",
+    phaseB: "#34d399",
+    phaseC: "#60a5fa",
+  };
+
+  function prepCanvas(canvas) {
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(120, Math.floor(rect.width));
+    const h = Math.max(100, Math.floor(rect.height));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+    }
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = COLORS.bg;
+    ctx.fillRect(0, 0, w, h);
+    return { ctx, w, h };
+  }
+
+  function niceRange(arrs, minSpan, padFrac, clampMin, clampMax) {
+    let lo = Infinity, hi = -Infinity;
+    for (const a of arrs) {
+      if (!a) continue;
+      for (let i = 0; i < a.length; i++) {
+        const v = a[i];
+        if (Number.isFinite(v)) {
+          if (v < lo) lo = v;
+          if (v > hi) hi = v;
+        }
+      }
+    }
+    if (!Number.isFinite(lo)) return [-1, 1];
+    let span = hi - lo;
+    if (span < minSpan) {
+      const mid = 0.5 * (lo + hi);
+      lo = mid - 0.5 * minSpan;
+      hi = mid + 0.5 * minSpan;
+      span = minSpan;
+    }
+    lo -= span * padFrac;
+    hi += span * padFrac;
+    if (clampMin != null) lo = Math.max(clampMin, lo);
+    if (clampMax != null) hi = Math.min(clampMax, hi);
+    return [lo, hi];
+  }
+
+  function drawLineSeries(ctx, xs, ys, x0, y0, pw, ph, xMin, xMax, yMin, yMax, color, width, dash) {
+    if (!xs || xs.length < 2) return;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x0, y0, pw, ph);
+    ctx.clip();
+
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width || 1.8;
+    if (dash) ctx.setLineDash(dash);
+
+    ctx.beginPath();
+    let started = false;
+    const xSpan = Math.max(xMax - xMin, 1e-9);
+    const ySpan = Math.max(yMax - yMin, 1e-9);
+    for (let i = 0; i < xs.length; i++) {
+      const xv = xs[i];
+      const yv = ys[i];
+      if (!Number.isFinite(yv) || xv < xMin - 0.05) {
+        started = false;
+        continue;
+      }
+      const px = x0 + ((xv - xMin) / xSpan) * pw;
+      const py = y0 + (1.0 - (yv - yMin) / ySpan) * ph;
+      if (!started) {
+        ctx.moveTo(px, py);
+        started = true;
+      } else {
+        ctx.lineTo(px, py);
+      }
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // -------------------------------------------------------------------------
+  // 1. Real-Time Multi-Channel Oscilloscope
+  // -------------------------------------------------------------------------
+  function drawOscilloscope(canvas, sim, viewMode, scopeMode, lang) {
+    const { ctx, w, h } = prepCanvas(canvas);
+    const hist = sim.history;
+    const n = hist.t.length;
+    if (n < 2) return;
+
+    const showGFL = viewMode !== "gfm";
+    const showGFM = viewMode !== "gfl";
+
+    const padL = 54, padR = 16, padT = 10, padB = 22;
+    const pw = w - padL - padR;
+
+    if (scopeMode === "abc") {
+      // Zoomed 3-phase instantaneous waveforms over last 0.16 s (8 cycles at 50 Hz)
+      const tMax = hist.t[n - 1];
+      const tMin = Math.max(hist.t[0], tMax - 0.16);
+      const tracks = [
+        {
+          title: lang === "zh"
+            ? (viewMode === "gfl" ? "GFL 三相并网点电压 v_abc (pu)" : "GFM/VSG 三相并网点电压 v_abc (pu)")
+            : (viewMode === "gfl" ? "GFL 3-Phase PCC Voltage v_abc (pu)" : "GFM/VSG 3-Phase PCC Voltage v_abc (pu)"),
+          series: viewMode === "gfl"
+            ? [
+                { y: hist.va_gfl, c: COLORS.phaseA, label: "Va" },
+                { y: hist.vb_gfl, c: COLORS.phaseB, label: "Vb" },
+                { y: hist.vc_gfl, c: COLORS.phaseC, label: "Vc" },
+              ]
+            : [
+                { y: hist.va_gfm, c: COLORS.phaseA, label: "Va" },
+                { y: hist.vb_gfm, c: COLORS.phaseB, label: "Vb" },
+                { y: hist.vc_gfm, c: COLORS.phaseC, label: "Vc" },
+              ],
+          range: [-1.45, 1.45],
+        },
+        {
+          title: lang === "zh"
+            ? (viewMode === "gfl" ? "GFL 三相入网电流 i_abc (pu)" : "GFM/VSG 三相入网电流 i_abc (pu)")
+            : (viewMode === "gfl" ? "GFL 3-Phase Grid Current i_abc (pu)" : "GFM/VSG 3-Phase Grid Current i_abc (pu)"),
+          series: viewMode === "gfl"
+            ? [
+                { y: hist.ia_gfl, c: COLORS.phaseA, label: "Ia" },
+                { y: hist.ib_gfl, c: COLORS.phaseB, label: "Ib" },
+                { y: hist.ic_gfl, c: COLORS.phaseC, label: "Ic" },
+              ]
+            : [
+                { y: hist.ia_gfm, c: COLORS.phaseA, label: "Ia" },
+                { y: hist.ib_gfm, c: COLORS.phaseB, label: "Ib" },
+                { y: hist.ic_gfm, c: COLORS.phaseC, label: "Ic" },
+              ],
+          range: [-1.6, 1.6],
+        },
+      ];
+      const gap = 14;
+      const th = (h - padT - padB - gap) / 2;
+      tracks.forEach((tr, idx) => {
+        const y0 = padT + idx * (th + gap);
+        _drawScopeTrack(ctx, hist.t, tr, padL, y0, pw, th, tMin, tMax, sim.eventMarkers, idx === 1);
+      });
+      return;
+    }
+
+    // Standard dq 3-channel oscilloscope (last 3.5 s)
+    const tMax = hist.t[n - 1];
+    const tMin = Math.max(0.0, tMax - 3.5);
+    const fNom = sim.grid.f_nom;
+
+    const fArrs = [hist.f_grid];
+    if (showGFL) fArrs.push(hist.f_gfl);
+    if (showGFM) fArrs.push(hist.f_gfm);
+    const fRange = niceRange(fArrs, 0.8, 0.15, fNom - 8.0, fNom + 8.0);
+
+    const pArrs = [];
+    if (showGFL) pArrs.push(hist.p_gfl, hist.q_gfl);
+    if (showGFM) pArrs.push(hist.p_gfm, hist.q_gfm);
+    const pRange = niceRange(pArrs, 0.8, 0.14, -1.6, 2.2);
+
+    const vArrs = [];
+    if (showGFL) vArrs.push(hist.vp_gfl, hist.ig_gfl);
+    if (showGFM) vArrs.push(hist.vp_gfm, hist.ig_gfm);
+    const vRange = niceRange(vArrs, 0.7, 0.14, 0.0, 2.5);
+
+    const tracks = [
+      {
+        title: lang === "zh" ? "CH1  频率动态 f (Hz)" : "CH1  Frequency f (Hz)",
+        range: fRange,
+        series: [
+          { y: hist.f_grid, c: COLORS.gridRef, label: "f_grid", w: 1.2, dash: [4, 4] },
+          ...(showGFL ? [{ y: hist.f_gfl, c: COLORS.gfl, label: "GFL (PLL)", w: 1.8 }] : []),
+          ...(showGFM ? [{ y: hist.f_gfm, c: COLORS.gfm, label: "GFM (VSG)", w: 2.0 }] : []),
+        ],
+      },
+      {
+        title: lang === "zh" ? "CH2  有功功率 P (实线) / 无功功率 Q (虚线) (pu)" : "CH2  Active P (solid) / Reactive Q (dashed) (pu)",
+        range: pRange,
+        series: [
+          ...(showGFL ? [{ y: hist.q_gfl, c: COLORS.gflSoft, label: "Q_gfl", w: 1.3, dash: [4, 3] }] : []),
+          ...(showGFM ? [{ y: hist.q_gfm, c: COLORS.gfmSoft, label: "Q_gfm", w: 1.3, dash: [4, 3] }] : []),
+          ...(showGFL ? [{ y: hist.p_gfl, c: COLORS.gfl, label: "P_gfl", w: 1.8 }] : []),
+          ...(showGFM ? [{ y: hist.p_gfm, c: COLORS.gfm, label: "P_gfm", w: 2.0 }] : []),
+        ],
+      },
+      {
+        title: lang === "zh" ? "CH3  并网点电压 V_pcc (实线) / 电流 I_g (虚线) (pu)" : "CH3  PCC Voltage V_pcc (solid) / Current I_g (dashed) (pu)",
+        range: vRange,
+        refLine: { y: sim.gfm.i_max, label: "I_max", color: "rgba(244,63,94,0.55)" },
+        series: [
+          ...(showGFL ? [{ y: hist.ig_gfl, c: COLORS.gflSoft, label: "I_gfl", w: 1.3, dash: [4, 3] }] : []),
+          ...(showGFM ? [{ y: hist.ig_gfm, c: COLORS.gfmSoft, label: "I_gfm", w: 1.3, dash: [4, 3] }] : []),
+          ...(showGFL ? [{ y: hist.vp_gfl, c: COLORS.gfl, label: "V_gfl", w: 1.8 }] : []),
+          ...(showGFM ? [{ y: hist.vp_gfm, c: COLORS.gfm, label: "V_gfm", w: 2.0 }] : []),
+        ],
+      },
+    ];
+
+    const gap = 10;
+    const th = (h - padT - padB - 2 * gap) / 3;
+    tracks.forEach((tr, idx) => {
+      const y0 = padT + idx * (th + gap);
+      _drawScopeTrack(ctx, hist.t, tr, padL, y0, pw, th, tMin, tMax, sim.eventMarkers, idx === 2);
+    });
+  }
+
+  function _drawScopeTrack(ctx, ts, tr, x0, y0, pw, ph, tMin, tMax, markers, showTimeAxis) {
+    const [yMin, yMax] = tr.range;
+    // Panel background
+    ctx.fillStyle = COLORS.bgPanel;
+    ctx.fillRect(x0, y0, pw, ph);
+    ctx.strokeStyle = COLORS.gridMajor;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x0, y0, pw, ph);
+
+    // Horizontal grid + y ticks
+    ctx.font = "10px 'JetBrains Mono', Consolas, monospace";
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    const nYTicks = 3;
+    for (let i = 0; i <= nYTicks; i++) {
+      const frac = i / nYTicks;
+      const py = y0 + (1 - frac) * ph;
+      const val = yMin + frac * (yMax - yMin);
+      ctx.strokeStyle = COLORS.grid;
+      ctx.beginPath();
+      ctx.moveTo(x0, py);
+      ctx.lineTo(x0 + pw, py);
+      ctx.stroke();
+
+      ctx.fillStyle = COLORS.textDim;
+      ctx.fillText(val.toFixed(Math.abs(yMax - yMin) < 2 ? 2 : 1), x0 - 6, py);
+    }
+
+    // Vertical time grid
+    const nXTicks = 7;
+    for (let i = 0; i <= nXTicks; i++) {
+      const frac = i / nXTicks;
+      const px = x0 + frac * pw;
+      ctx.strokeStyle = COLORS.grid;
+      ctx.beginPath();
+      ctx.moveTo(px, y0);
+      ctx.lineTo(px, y0 + ph);
+      ctx.stroke();
+      if (showTimeAxis) {
+        const tv = tMin + frac * (tMax - tMin);
+        ctx.fillStyle = COLORS.textDim;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        ctx.fillText(tv.toFixed(2) + "s", px, y0 + ph + 4);
+      }
+    }
+
+    // Optional reference line (e.g. I_max)
+    if (tr.refLine && tr.refLine.y > yMin && tr.refLine.y < yMax) {
+      const py = y0 + (1 - (tr.refLine.y - yMin) / (yMax - yMin)) * ph;
+      ctx.save();
+      ctx.strokeStyle = tr.refLine.color;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(x0, py);
+      ctx.lineTo(x0 + pw, py);
+      ctx.stroke();
+      ctx.fillStyle = tr.refLine.color;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "bottom";
+      ctx.fillText(tr.refLine.label, x0 + 4, py - 2);
+      ctx.restore();
+    }
+
+    // Event markers
+    if (markers && markers.length) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(244, 63, 94, 0.55)";
+      ctx.setLineDash([3, 3]);
+      ctx.lineWidth = 1.2;
+      for (const mk of markers) {
+        if (mk.t >= tMin && mk.t <= tMax) {
+          const px = x0 + ((mk.t - tMin) / Math.max(tMax - tMin, 1e-6)) * pw;
+          ctx.beginPath();
+          ctx.moveTo(px, y0);
+          ctx.lineTo(px, y0 + ph);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
+    // Traces
+    for (const s of tr.series) {
+      drawLineSeries(ctx, ts, s.y, x0, y0, pw, ph, tMin, tMax, yMin, yMax, s.c, s.w || 1.6, s.dash);
+    }
+
+    // Title & mini legend
+    ctx.fillStyle = COLORS.text;
+    ctx.font = "600 10.5px system-ui, -apple-system, sans-serif";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.fillText(tr.title, x0 + 6, y0 + 4);
+
+    let lx = x0 + pw - 6;
+    ctx.font = "10px 'JetBrains Mono', Consolas, monospace";
+    ctx.textAlign = "right";
+    for (let i = tr.series.length - 1; i >= 0; i--) {
+      const s = tr.series[i];
+      ctx.fillStyle = s.c;
+      ctx.fillText(s.label, lx, y0 + 4);
+      lx -= ctx.measureText(s.label).width + 10;
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // 2. Power-Angle Phase Portrait (delta vs df) & P-delta Curve
+  // -------------------------------------------------------------------------
+  function drawPhasePortrait(canvas, sim, viewMode, portraitMode, lang) {
+    const { ctx, w, h } = prepCanvas(canvas);
+    const padL = 48, padR = 16, padT = 26, padB = 30;
+    const pw = w - padL - padR;
+    const ph = h - padT - padB;
+    const hist = sim.history;
+    const showGFL = viewMode !== "gfm";
+    const showGFM = viewMode !== "gfl";
+
+    ctx.fillStyle = COLORS.bgPanel;
+    ctx.fillRect(padL, padT, pw, ph);
+    ctx.strokeStyle = COLORS.gridMajor;
+    ctx.strokeRect(padL, padT, pw, ph);
+
+    if (portraitMode === "pdelta") {
+      // Theoretical P-delta curve for GFM/VSG: P(delta) = E * Vg / X_tot * sin(delta)
+      const gd = global.LabPhysics.gridDerived(sim.grid);
+      const xTot = Math.hypot(gd.r_g + sim.gfm.r_v, gd.x_g + sim.gfm.x_v);
+      const eEmf = sim.latestGFM ? (sim.latestGFM.e_emf || 1.0) : 1.0;
+      const pMax = (eEmf * sim.grid.v_g) / Math.max(xTot, 0.05);
+      const yMax = Math.max(1.5, pMax * 1.18);
+      const yMin = -0.35 * yMax;
+      const xMin = -30, xMax = 180;
+
+      const mapX = (deg) => padL + ((deg - xMin) / (xMax - xMin)) * pw;
+      const mapY = (p) => padT + (1.0 - (p - yMin) / (yMax - yMin)) * ph;
+
+      // Grid lines
+      ctx.font = "10px 'JetBrains Mono', Consolas, monospace";
+      for (const deg of [0, 45, 90, 135, 180]) {
+        const px = mapX(deg);
+        ctx.strokeStyle = deg === 90 ? "rgba(250, 204, 21, 0.3)" : COLORS.grid;
+        ctx.beginPath(); ctx.moveTo(px, padT); ctx.lineTo(px, padT + ph); ctx.stroke();
+        ctx.fillStyle = COLORS.textDim;
+        ctx.textAlign = "center"; ctx.textBaseline = "top";
+        ctx.fillText(deg + "°", px, padT + ph + 4);
+      }
+      for (let i = 0; i <= 4; i++) {
+        const pv = yMin + (i / 4) * (yMax - yMin);
+        const py = mapY(pv);
+        ctx.strokeStyle = COLORS.grid;
+        ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(padL + pw, py); ctx.stroke();
+        ctx.fillStyle = COLORS.textDim;
+        ctx.textAlign = "right"; ctx.textBaseline = "middle";
+        ctx.fillText(pv.toFixed(2), padL - 5, py);
+      }
+
+      // Shade unstable region delta > 90 deg
+      const x90 = mapX(90);
+      ctx.fillStyle = "rgba(244, 63, 94, 0.06)";
+      ctx.fillRect(x90, padT, padL + pw - x90, ph);
+
+      // Sine curve P(delta)
+      ctx.save();
+      ctx.beginPath(); ctx.rect(padL, padT, pw, ph); ctx.clip();
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.55)";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      for (let deg = xMin; deg <= xMax; deg += 2) {
+        const pv = pMax * Math.sin((deg * Math.PI) / 180.0);
+        const px = mapX(deg), py = mapY(pv);
+        if (deg === xMin) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+
+      // P_ref horizontal line
+      const pyRef = mapY(sim.gfm.p_ref);
+      ctx.strokeStyle = COLORS.gridRef;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(padL, pyRef); ctx.lineTo(padL + pw, pyRef); ctx.stroke();
+      ctx.setLineDash([]);
+
+      // SEP & UEP markers if P_ref < P_max
+      if (sim.gfm.p_ref <= pMax && sim.gfm.p_ref >= 0) {
+        const dSep = (Math.asin(sim.gfm.p_ref / pMax) * 180) / Math.PI;
+        const dUep = 180 - dSep;
+        ctx.fillStyle = COLORS.gridRef;
+        ctx.beginPath(); ctx.arc(mapX(dSep), pyRef, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillText("SEP", mapX(dSep) + 6, pyRef - 8);
+        ctx.fillStyle = COLORS.danger;
+        ctx.beginPath(); ctx.arc(mapX(dUep), pyRef, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillText("UEP", mapX(dUep) - 24, pyRef - 8);
+      }
+
+      // Live trajectory trails
+      const tail = Math.min(hist.t.length, 320);
+      const start = hist.t.length - tail;
+      const drawTrail = (dArr, pArr, col) => {
+        for (let i = start + 1; i < hist.t.length; i++) {
+          const d0 = dArr[i - 1], p0 = pArr[i - 1], d1 = dArr[i], p1 = pArr[i];
+          if (!Number.isFinite(d0) || !Number.isFinite(d1) || Math.abs(d1 - d0) > 90) continue;
+          const alpha = 0.12 + 0.88 * ((i - start) / tail);
+          ctx.strokeStyle = col;
+          ctx.globalAlpha = alpha;
+          ctx.lineWidth = 2.0;
+          ctx.beginPath();
+          ctx.moveTo(mapX(d0), mapY(p0));
+          ctx.lineTo(mapX(d1), mapY(p1));
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1.0;
+        const ld = dArr[hist.t.length - 1], lp = pArr[hist.t.length - 1];
+        if (Number.isFinite(ld) && Number.isFinite(lp)) {
+          ctx.fillStyle = col;
+          ctx.beginPath(); ctx.arc(mapX(ld), mapY(lp), 4.5, 0, Math.PI * 2); ctx.fill();
+        }
+      };
+      if (showGFL) drawTrail(hist.delta_gfl, hist.p_gfl, COLORS.gfl);
+      if (showGFM) drawTrail(hist.delta_gfm, hist.p_gfm, COLORS.gfm);
+      ctx.restore();
+
+      ctx.fillStyle = COLORS.text;
+      ctx.font = "600 11px system-ui, sans-serif";
+      ctx.textAlign = "left"; ctx.textBaseline = "top";
+      ctx.fillText(
+        (lang === "zh" ? "功角曲线 P-δ  (P_max=" : "Power-Angle P-δ  (P_max=") + pMax.toFixed(2) + " pu)",
+        padL, 6
+      );
+      return;
+    }
+
+    // Phase portrait: delta (deg) vs df (Hz)
+    const dArrs = [];
+    const dfArrs = [];
+    if (showGFL) { dArrs.push(hist.delta_gfl); dfArrs.push(hist.df_gfl); }
+    if (showGFM) { dArrs.push(hist.delta_gfm); dfArrs.push(hist.df_gfm); }
+    const [xMin, xMax] = niceRange(dArrs, 40, 0.18, -180, 180);
+    const [yMin, yMax] = niceRange(dfArrs, 1.0, 0.2, -10, 10);
+
+    const mapX = (v) => padL + ((v - xMin) / Math.max(xMax - xMin, 1e-6)) * pw;
+    const mapY = (v) => padT + (1.0 - (v - yMin) / Math.max(yMax - yMin, 1e-6)) * ph;
+
+    ctx.font = "10px 'JetBrains Mono', Consolas, monospace";
+    for (let i = 0; i <= 4; i++) {
+      const xv = xMin + (i / 4) * (xMax - xMin);
+      const px = mapX(xv);
+      ctx.strokeStyle = COLORS.grid;
+      ctx.beginPath(); ctx.moveTo(px, padT); ctx.lineTo(px, padT + ph); ctx.stroke();
+      ctx.fillStyle = COLORS.textDim;
+      ctx.textAlign = "center"; ctx.textBaseline = "top";
+      ctx.fillText(xv.toFixed(0) + "°", px, padT + ph + 4);
+    }
+    for (let i = 0; i <= 4; i++) {
+      const yv = yMin + (i / 4) * (yMax - yMin);
+      const py = mapY(yv);
+      ctx.strokeStyle = Math.abs(yv) < 0.05 ? COLORS.axis : COLORS.grid;
+      ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(padL + pw, py); ctx.stroke();
+      ctx.fillStyle = COLORS.textDim;
+      ctx.textAlign = "right"; ctx.textBaseline = "middle";
+      ctx.fillText(yv.toFixed(2), padL - 5, py);
+    }
+    // Zero df line
+    if (0 > yMin && 0 < yMax) {
+      const py0 = mapY(0);
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.moveTo(padL, py0); ctx.lineTo(padL + pw, py0); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    ctx.save();
+    ctx.beginPath(); ctx.rect(padL, padT, pw, ph); ctx.clip();
+    const tail = Math.min(hist.t.length, 450);
+    const start = hist.t.length - tail;
+    const drawPhaseTrail = (dArr, fArr, col) => {
+      for (let i = start + 1; i < hist.t.length; i++) {
+        const d0 = dArr[i - 1], f0 = fArr[i - 1], d1 = dArr[i], f1 = fArr[i];
+        if (!Number.isFinite(d0) || !Number.isFinite(d1) || Math.abs(d1 - d0) > 120) continue;
+        ctx.strokeStyle = col;
+        ctx.globalAlpha = 0.08 + 0.92 * ((i - start) / tail);
+        ctx.lineWidth = 1.9;
+        ctx.beginPath();
+        ctx.moveTo(mapX(d0), mapY(f0));
+        ctx.lineTo(mapX(d1), mapY(f1));
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1.0;
+      const ld = dArr[hist.t.length - 1], lf = fArr[hist.t.length - 1];
+      if (Number.isFinite(ld) && Number.isFinite(lf)) {
+        ctx.fillStyle = col;
+        ctx.beginPath(); ctx.arc(mapX(ld), mapY(lf), 4.5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.2; ctx.stroke();
+      }
+    };
+    if (showGFL) drawPhaseTrail(hist.delta_gfl, hist.df_gfl, COLORS.gfl);
+    if (showGFM) drawPhaseTrail(hist.delta_gfm, hist.df_gfm, COLORS.gfm);
+    ctx.restore();
+
+    ctx.fillStyle = COLORS.text;
+    ctx.font = "600 11px system-ui, sans-serif";
+    ctx.textAlign = "left"; ctx.textBaseline = "top";
+    ctx.fillText(lang === "zh" ? "功角-频差相轨迹  δ (°) vs Δf (Hz)" : "Phase Portrait  δ (deg) vs Δf (Hz)", padL, 6);
+  }
+
+  // -------------------------------------------------------------------------
+  // 3. Synchronous-Frame Real-Time Phasor Diagram
+  // -------------------------------------------------------------------------
+  function drawPhasorDiagram(canvas, sim, viewMode, lang) {
+    const { ctx, w, h } = prepCanvas(canvas);
+    const cx = w * 0.5;
+    const cy = h * 0.54;
+    const radius = Math.min(w * 0.41, h * 0.39);
+    const scale = radius / 1.45; // 1.45 pu fits outer ring
+
+    const showGFL = viewMode !== "gfm";
+    const showGFM = viewMode !== "gfl";
+
+    // Concentric rings
+    ctx.font = "9.5px 'JetBrains Mono', Consolas, monospace";
+    for (const rPu of [0.5, 1.0, 1.4]) {
+      ctx.strokeStyle = rPu === 1.0 ? COLORS.gridMajor : COLORS.grid;
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(cx, cy, rPu * scale, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = COLORS.textDim;
+      ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+      ctx.fillText(rPu.toFixed(1), cx + 3, cy - rPu * scale - 2);
+    }
+
+    // I_max hardware current limit ring & LVRT 0.9 pu ring
+    ctx.save();
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = "rgba(244, 63, 94, 0.5)";
+    ctx.beginPath(); ctx.arc(cx, cy, sim.gfm.i_max * scale, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = "rgba(250, 204, 21, 0.35)";
+    ctx.beginPath(); ctx.arc(cx, cy, 0.9 * scale, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+
+    // D-Q axes
+    ctx.strokeStyle = COLORS.axis;
+    ctx.beginPath();
+    ctx.moveTo(cx - radius, cy); ctx.lineTo(cx + radius, cy);
+    ctx.moveTo(cx, cy - radius); ctx.lineTo(cx, cy + radius);
+    ctx.stroke();
+    ctx.fillStyle = COLORS.textDim;
+    ctx.textAlign = "right"; ctx.textBaseline = "bottom";
+    ctx.fillText("+D", cx + radius - 2, cy - 3);
+    ctx.textAlign = "left"; ctx.textBaseline = "top";
+    ctx.fillText("+Q", cx + 4, cy - radius + 2);
+
+    const drawArrow = (dx, dy, color, label, width, dash) => {
+      if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
+      const mag = Math.hypot(dx, dy);
+      const clampedMag = Math.min(mag, 1.48);
+      const s = mag > 1e-6 ? clampedMag / mag : 0;
+      const x2 = cx + dx * s * scale;
+      const y2 = cy - dy * s * scale;
+
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = width || 2.0;
+      if (dash) ctx.setLineDash(dash);
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(x2, y2); ctx.stroke();
+      ctx.setLineDash([]);
+
+      const ang = Math.atan2(y2 - cy, x2 - cx);
+      const head = 7;
+      ctx.beginPath();
+      ctx.moveTo(x2, y2);
+      ctx.lineTo(x2 - head * Math.cos(ang - 0.38), y2 - head * Math.sin(ang - 0.38));
+      ctx.lineTo(x2 - head * Math.cos(ang + 0.38), y2 - head * Math.sin(ang + 0.38));
+      ctx.closePath();
+      ctx.fill();
+
+      if (label && mag > 0.08) {
+        ctx.font = "600 10px 'JetBrains Mono', Consolas, monospace";
+        ctx.textAlign = x2 >= cx ? "left" : "right";
+        ctx.textBaseline = y2 <= cy ? "bottom" : "top";
+        ctx.fillText(label, x2 + (x2 >= cx ? 5 : -5), y2 + (y2 <= cy ? -3 : 3));
+      }
+      ctx.restore();
+    };
+
+    const M = sim.latestGFM;
+    const L = sim.latestGFL;
+    // Rotate view relative to grid voltage angle theta_g so V_g always sits cleanly on +D axis!
+    const thG = M ? (M.theta_g || 0) : 0;
+    const rot = (xD, xQ) => {
+      const c = Math.cos(thG), s = Math.sin(thG);
+      return [xD * c + xQ * s, -xD * s + xQ * c];
+    };
+
+    if (M) {
+      const vg = rot(M.v_gD, M.v_gQ);
+      drawArrow(vg[0], vg[1], COLORS.gridRef, "Vg", 2.0);
+    }
+    if (showGFM && M && !sim.gfmDiverged) {
+      const ev = rot(M.e_D, M.e_Q);
+      const vp = rot(M.v_pD, M.v_pQ);
+      const ig = rot(M.i_gD, M.i_gQ);
+      drawArrow(ev[0], ev[1], COLORS.gfm, "E_vsg", 2.4);
+      drawArrow(vp[0], vp[1], "rgba(56, 189, 248, 0.72)", "", 1.7);
+      drawArrow(ig[0], ig[1], COLORS.gfm, "", 1.5, [4, 3]);
+    }
+    if (showGFL && L && !sim.gflDiverged) {
+      const vp = rot(L.v_pD, L.v_pQ);
+      const ig = rot(L.i_gD, L.i_gQ);
+      drawArrow(vp[0], vp[1], COLORS.gfl, "", 2.0);
+      drawArrow(ig[0], ig[1], COLORS.gfl, "", 1.5, [4, 3]);
+    }
+
+    // Clean non-overlapping vector legend (top-left of canvas)
+    const legendItems = [
+      { c: COLORS.gridRef, txt: "── Vg (Grid)" },
+      ...(showGFM ? [
+        { c: COLORS.gfm, txt: "── E_vsg / Vp" },
+        { c: COLORS.gfmSoft, txt: "╌╌ I_gfm" },
+      ] : []),
+      ...(showGFL ? [
+        { c: COLORS.gfl, txt: "── Vp_gfl" },
+        { c: COLORS.gflSoft, txt: "╌╌ I_gfl" },
+      ] : []),
+    ];
+    ctx.font = "10px 'JetBrains Mono', Consolas, monospace";
+    ctx.textAlign = "left"; ctx.textBaseline = "top";
+    legendItems.forEach((it, idx) => {
+      ctx.fillStyle = it.c;
+      ctx.fillText(it.txt, 10, 26 + idx * 14);
+    });
+
+    ctx.fillStyle = COLORS.text;
+    ctx.font = "600 11px system-ui, sans-serif";
+    ctx.textAlign = "left"; ctx.textBaseline = "top";
+    ctx.fillText(lang === "zh" ? "同步旋转相量图 (相对 Vg 坐标系)" : "Synchronous Phasor Diagram (Vg-aligned)", 10, 6);
+  }
+
+  // -------------------------------------------------------------------------
+  // 4. Impedance Stability Analyzer: Nyquist / Bode / s-Plane + Participation / Heatmap
+  // -------------------------------------------------------------------------
+  function drawStabilityAnalyzer(canvas, anGFL, anGFM, viewMode, tabMode, lang, extras) {
+    const { ctx, w, h } = prepCanvas(canvas);
+    const showGFL = viewMode !== "gfm";
+    const showGFM = viewMode !== "gfl";
+    const opts = extras || {};
+
+    if (tabMode === "bode") {
+      _drawImpedanceBode(ctx, w, h, anGFL, anGFM, showGFL, showGFM, lang);
+    } else if (tabMode === "poles") {
+      _drawEigenvaluePlane(ctx, w, h, anGFL, anGFM, showGFL, showGFM, lang);
+    } else if (tabMode === "heatmap") {
+      _drawStabilityHeatmap(canvas, ctx, w, h, opts.heatmap, opts.sim, opts.hoverPt, lang);
+    } else {
+      _drawGeneralizedNyquist(ctx, w, h, anGFL, anGFM, showGFL, showGFM, lang);
+    }
+  }
+
+  function _drawGeneralizedNyquist(ctx, w, h, anGFL, anGFM, showGFL, showGFM, lang) {
+    const padL = 46, padR = 16, padT = 26, padB = 26;
+    const pw = w - padL - padR;
+    const ph = h - padT - padB;
+
+    // Equal aspect ratio centered around (-0.6, 0) covering [-2.2, 1.4]
+    const spanRe = 3.6;
+    const spanIm = spanRe * (ph / Math.max(pw, 1));
+    const reCenter = -0.55;
+    const reMin = reCenter - 0.5 * spanRe;
+    const reMax = reCenter + 0.5 * spanRe;
+    const imMin = -0.5 * spanIm;
+    const imMax = 0.5 * spanIm;
+
+    const mapX = (r) => padL + ((r - reMin) / (reMax - reMin)) * pw;
+    const mapY = (im) => padT + (1.0 - (im - imMin) / (imMax - imMin)) * ph;
+
+    ctx.fillStyle = COLORS.bgPanel;
+    ctx.fillRect(padL, padT, pw, ph);
+    ctx.strokeStyle = COLORS.gridMajor;
+    ctx.strokeRect(padL, padT, pw, ph);
+
+    ctx.font = "10px 'JetBrains Mono', Consolas, monospace";
+    for (let r = -2.0; r <= 1.5; r += 0.5) {
+      const px = mapX(r);
+      if (px < padL || px > padL + pw) continue;
+      ctx.strokeStyle = Math.abs(r) < 1e-6 ? COLORS.axis : COLORS.grid;
+      ctx.beginPath(); ctx.moveTo(px, padT); ctx.lineTo(px, padT + ph); ctx.stroke();
+      ctx.fillStyle = COLORS.textDim;
+      ctx.textAlign = "center"; ctx.textBaseline = "top";
+      ctx.fillText(r.toFixed(1), px, padT + ph + 4);
+    }
+    const imStep = spanIm > 3 ? 1.0 : 0.5;
+    for (let im = -3.0; im <= 3.0; im += imStep) {
+      const py = mapY(im);
+      if (py < padT || py > padT + ph) continue;
+      ctx.strokeStyle = Math.abs(im) < 1e-6 ? COLORS.axis : COLORS.grid;
+      ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(padL + pw, py); ctx.stroke();
+      ctx.fillStyle = COLORS.textDim;
+      ctx.textAlign = "right"; ctx.textBaseline = "middle";
+      ctx.fillText(im.toFixed(1) + "j", padL - 5, py);
+    }
+
+    ctx.save();
+    ctx.beginPath(); ctx.rect(padL, padT, pw, ph); ctx.clip();
+
+    // Unit circle |lambda| = 1
+    const rPx = (1.0 / (reMax - reMin)) * pw;
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.28)";
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.arc(mapX(0), mapY(0), rPx, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Critical point (-1, j0)
+    const cx1 = mapX(-1.0), cy0 = mapY(0.0);
+    const anyUnstable = (showGFL && anGFL && anGFL.status === "UNSTABLE") ||
+                        (showGFM && anGFM && anGFM.status === "UNSTABLE");
+    if (anyUnstable) {
+      ctx.fillStyle = "rgba(244, 63, 94, 0.18)";
+      ctx.beginPath(); ctx.arc(cx1, cy0, 14, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.strokeStyle = COLORS.danger;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(cx1 - 6, cy0 - 6); ctx.lineTo(cx1 + 6, cy0 + 6);
+    ctx.moveTo(cx1 + 6, cy0 - 6); ctx.lineTo(cx1 - 6, cy0 + 6);
+    ctx.stroke();
+    ctx.fillStyle = COLORS.danger;
+    ctx.font = "600 10px 'JetBrains Mono', Consolas, monospace";
+    ctx.textAlign = "right"; ctx.textBaseline = "top";
+    ctx.fillText("(-1, j0)", cx1 - 6, cy0 + 6);
+
+    // Draw characteristic loci + conjugate mirror (negative frequencies -w)
+    const drawBranch = (pts, color, width, dash) => {
+      if (!pts || pts.length < 2) return;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.setLineDash(dash || []);
+      // Positive frequencies
+      ctx.beginPath();
+      let started = false;
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
+        if (!Number.isFinite(p.re) || !Number.isFinite(p.im) || Math.hypot(p.re, p.im) > 25) {
+          started = false; continue;
+        }
+        const px = mapX(p.re), py = mapY(p.im);
+        if (!started) { ctx.moveTo(px, py); started = true; } else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      // Mirror negative frequencies faintly
+      ctx.save();
+      ctx.globalAlpha = 0.28;
+      ctx.beginPath();
+      started = false;
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
+        if (!Number.isFinite(p.re) || !Number.isFinite(p.im) || Math.hypot(p.re, p.im) > 25) {
+          started = false; continue;
+        }
+        const px = mapX(p.re), py = mapY(-p.im);
+        if (!started) { ctx.moveTo(px, py); started = true; } else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.restore();
+      ctx.setLineDash([]);
+    };
+
+    if (showGFL && anGFL) {
+      drawBranch(anGFL.lam1, COLORS.gfl, 2.0);
+      drawBranch(anGFL.lam2, COLORS.gflSoft, 1.4, [4, 3]);
+    }
+    if (showGFM && anGFM) {
+      drawBranch(anGFM.lam1, COLORS.gfm, 2.2);
+      drawBranch(anGFM.lam2, COLORS.gfmSoft, 1.4, [4, 3]);
+    }
+    ctx.restore();
+
+    ctx.fillStyle = COLORS.text;
+    ctx.font = "600 11px system-ui, sans-serif";
+    ctx.textAlign = "left"; ctx.textBaseline = "top";
+    ctx.fillText(
+      lang === "zh"
+        ? "广义阻抗奈奎斯特判据 GNC (GFL: Zg·Y_gfl | GFM: Yg·Z_gfm)"
+        : "Generalized Nyquist Criterion (GFL: Zg·Ygfl | GFM: Yg·Zgfm)",
+      padL, 6
+    );
+  }
+
+  function _drawImpedanceBode(ctx, w, h, anGFL, anGFM, showGFL, showGFM, lang) {
+    const padL = 48, padR = 16, padT = 24, padB = 24;
+    const pw = w - padL - padR;
+    const gap = 10;
+    const ph = (h - padT - padB - gap) / 2;
+    const ref = anGFM || anGFL;
+    if (!ref) return;
+    const freqs = ref.freqs_hz;
+    const logMin = Math.log10(freqs[0]);
+    const logMax = Math.log10(freqs[freqs.length - 1]);
+    const mapX = (f) => padL + ((Math.log10(f) - logMin) / (logMax - logMin)) * pw;
+
+    // Top: Magnitude (dB) [-35, +35]
+    const y0Mag = padT;
+    const magMin = -32, magMax = 32;
+    const mapYMag = (db) => y0Mag + (1.0 - (db - magMin) / (magMax - magMin)) * ph;
+
+    // Bottom: Phase (deg) [-180, +180]
+    const y0Ph = padT + ph + gap;
+    const mapYPh = (deg) => y0Ph + (1.0 - (deg + 180) / 360) * ph;
+
+    // Panels & grids
+    for (const y0 of [y0Mag, y0Ph]) {
+      ctx.fillStyle = COLORS.bgPanel;
+      ctx.fillRect(padL, y0, pw, ph);
+      ctx.strokeStyle = COLORS.gridMajor;
+      ctx.strokeRect(padL, y0, pw, ph);
+    }
+
+    // Shade negative-damping (non-passive) phase regions |angle| > 90 deg
+    ctx.fillStyle = COLORS.dangerFill;
+    ctx.fillRect(padL, y0Ph, pw, mapYPh(90) - y0Ph);
+    ctx.fillRect(padL, mapYPh(-90), pw, y0Ph + ph - mapYPh(-90));
+
+    // Vertical log frequency ticks
+    ctx.font = "10px 'JetBrains Mono', Consolas, monospace";
+    for (const f of [1, 2, 5, 10, 20, 50, 100, 200, 400]) {
+      const px = mapX(f);
+      if (px < padL || px > padL + pw) continue;
+      ctx.strokeStyle = (f === 10 || f === 50 || f === 100) ? COLORS.gridMajor : COLORS.grid;
+      ctx.beginPath(); ctx.moveTo(px, y0Mag); ctx.lineTo(px, y0Mag + ph); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(px, y0Ph); ctx.lineTo(px, y0Ph + ph); ctx.stroke();
+      ctx.fillStyle = COLORS.textDim;
+      ctx.textAlign = "center"; ctx.textBaseline = "top";
+      ctx.fillText(f >= 100 ? String(f) : f + "Hz", px, y0Ph + ph + 4);
+    }
+
+    // Horizontal ticks
+    for (const db of [-20, 0, 20]) {
+      const py = mapYMag(db);
+      ctx.strokeStyle = db === 0 ? COLORS.axis : COLORS.grid;
+      ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(padL + pw, py); ctx.stroke();
+      ctx.fillStyle = COLORS.textDim; ctx.textAlign = "right"; ctx.textBaseline = "middle";
+      ctx.fillText(db + "dB", padL - 5, py);
+    }
+    for (const deg of [-180, -90, 0, 90, 180]) {
+      const py = mapYPh(deg);
+      ctx.strokeStyle = Math.abs(deg) === 90 ? "rgba(244,63,94,0.45)" : (deg === 0 ? COLORS.axis : COLORS.grid);
+      ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(padL + pw, py); ctx.stroke();
+      ctx.fillStyle = COLORS.textDim; ctx.textAlign = "right"; ctx.textBaseline = "middle";
+      ctx.fillText(deg + "°", padL - 5, py);
+    }
+
+    const plotZ = (zArr, color, width, dash) => {
+      if (!zArr) return;
+      ctx.save();
+      ctx.beginPath(); ctx.rect(padL, y0Mag, pw, ph); ctx.clip();
+      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash || []);
+      ctx.beginPath();
+      for (let i = 0; i < freqs.length; i++) {
+        const mag = Math.max(1e-4, Math.hypot(zArr[i].re, zArr[i].im));
+        const db = 20.0 * Math.log10(mag);
+        const px = mapX(freqs[i]), py = mapYMag(db);
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.save();
+      ctx.beginPath(); ctx.rect(padL, y0Ph, pw, ph); ctx.clip();
+      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash || []);
+      ctx.beginPath();
+      let prevDeg = null;
+      for (let i = 0; i < freqs.length; i++) {
+        const deg = (Math.atan2(zArr[i].im, zArr[i].re) * 180.0) / Math.PI;
+        const px = mapX(freqs[i]), py = mapYPh(deg);
+        if (i === 0 || (prevDeg !== null && Math.abs(deg - prevDeg) > 150)) {
+          ctx.moveTo(px, py);
+        } else {
+          ctx.lineTo(px, py);
+        }
+        prevDeg = deg;
+      }
+      ctx.stroke();
+      ctx.restore();
+    };
+
+    // Grid impedance |Z_g|
+    plotZ(ref.z_g_dd, COLORS.gridRef, 1.8, [5, 3]);
+    if (showGFL && anGFL) {
+      plotZ(anGFL.z_qq, COLORS.gfl, 2.0);
+      plotZ(anGFL.z_dd, COLORS.gflSoft, 1.2, [3, 3]);
+    }
+    if (showGFM && anGFM) {
+      plotZ(anGFM.z_qq, COLORS.gfm, 2.0);
+      plotZ(anGFM.z_dd, COLORS.gfmSoft, 1.2, [3, 3]);
+    }
+
+    ctx.fillStyle = COLORS.text;
+    ctx.font = "600 11px system-ui, sans-serif";
+    ctx.textAlign = "left"; ctx.textBaseline = "top";
+    ctx.fillText(
+      lang === "zh"
+        ? "dq 阻抗波特图 (红区: |∠Z|>90° 负阻尼区 | 绿虚线: Z_grid)"
+        : "dq Impedance Bode (Red: |∠Z|>90° Negative Damping | Green: Z_grid)",
+      padL, 5
+    );
+  }
+
+  function _drawEigenvaluePlane(ctx, w, h, anGFL, anGFM, showGFL, showGFM, lang) {
+    // Split cleanly: Left (57%) s-plane pole map + Right (43%) Modal Participation Factor bars
+    const split = w >= 420;
+    const padL = 44, padT = 24, padB = 24;
+    const rightW = split ? Math.max(170, Math.floor(w * 0.41)) : 0;
+    const gap = split ? 10 : 0;
+    const padR = 10;
+    const pw = w - padL - padR - rightW - gap;
+    const ph = h - padT - padB;
+
+    let reMax = 40;
+    const checkEigs = (an) => {
+      if (!an || !an.eigs) return;
+      for (const e of an.eigs) {
+        if (e.re > reMax - 10) reMax = Math.min(260, Math.ceil((e.re + 20) / 20) * 20);
+      }
+    };
+    if (showGFL) checkEigs(anGFL);
+    if (showGFM) checkEigs(anGFM);
+
+    const reMin = -90;
+    const fMax = 75;
+    const mapX = (re) => padL + ((re - reMin) / (reMax - reMin)) * pw;
+    const mapY = (fHz) => padT + (1.0 - (fHz + fMax) / (2 * fMax)) * ph;
+
+    ctx.fillStyle = COLORS.bgPanel;
+    ctx.fillRect(padL, padT, pw, ph);
+    ctx.strokeStyle = COLORS.gridMajor;
+    ctx.strokeRect(padL, padT, pw, ph);
+
+    const x0 = mapX(0);
+    ctx.fillStyle = COLORS.dangerFill;
+    ctx.fillRect(x0, padT, padL + pw - x0, ph);
+
+    ctx.font = "9.5px 'JetBrains Mono', Consolas, monospace";
+    for (let re = -80; re <= reMax; re += 20) {
+      const px = mapX(re);
+      if (px < padL || px > padL + pw) continue;
+      ctx.strokeStyle = re === 0 ? COLORS.danger : COLORS.grid;
+      ctx.lineWidth = re === 0 ? 1.5 : 1;
+      ctx.beginPath(); ctx.moveTo(px, padT); ctx.lineTo(px, padT + ph); ctx.stroke();
+      ctx.fillStyle = re === 0 ? COLORS.danger : COLORS.textDim;
+      ctx.textAlign = "center"; ctx.textBaseline = "top";
+      ctx.fillText(String(re), px, padT + ph + 4);
+    }
+    for (let f = -60; f <= 60; f += 20) {
+      const py = mapY(f);
+      ctx.strokeStyle = f === 0 ? COLORS.axis : COLORS.grid;
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(padL + pw, py); ctx.stroke();
+      ctx.fillStyle = COLORS.textDim;
+      ctx.textAlign = "right"; ctx.textBaseline = "middle";
+      ctx.fillText(f + "Hz", padL - 4, py);
+    }
+
+    ctx.save();
+    ctx.beginPath(); ctx.rect(padL, padT, pw, ph); ctx.clip();
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+    ctx.setLineDash([3, 4]);
+    for (const zeta of [0.05, 0.15]) {
+      const slope = zeta / Math.sqrt(1 - zeta * zeta);
+      const reEnd = -slope * (2 * Math.PI * fMax);
+      ctx.beginPath();
+      ctx.moveTo(x0, mapY(0)); ctx.lineTo(mapX(reEnd), mapY(fMax));
+      ctx.moveTo(x0, mapY(0)); ctx.lineTo(mapX(reEnd), mapY(-fMax));
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+
+    const drawPoles = (an, color, tag) => {
+      if (!an || !an.eigs) return;
+      for (const e of an.eigs) {
+        const fHz = e.im / (2 * Math.PI);
+        if (e.re < reMin - 2 || Math.abs(fHz) > fMax + 2) continue;
+        const px = mapX(e.re), py = mapY(fHz);
+        const unstable = e.re > 0.05;
+        ctx.strokeStyle = unstable ? COLORS.danger : color;
+        ctx.lineWidth = unstable ? 2.4 : 1.9;
+        const r = unstable ? 5.2 : 4.0;
+        ctx.beginPath();
+        ctx.moveTo(px - r, py - r); ctx.lineTo(px + r, py + r);
+        ctx.moveTo(px + r, py - r); ctx.lineTo(px - r, py + r);
+        ctx.stroke();
+
+        if (unstable && fHz >= 0) {
+          ctx.fillStyle = COLORS.danger;
+          ctx.font = "600 9.5px 'JetBrains Mono', Consolas, monospace";
+          ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+          ctx.fillText(`${tag} ${fHz.toFixed(1)}Hz`, px + 6, py - 3);
+        }
+      }
+    };
+
+    if (showGFL) drawPoles(anGFL, COLORS.gfl, "GFL");
+    if (showGFM) drawPoles(anGFM, COLORS.gfm, "GFM");
+    ctx.restore();
+
+    ctx.fillStyle = COLORS.text;
+    ctx.font = "600 10.5px system-ui, sans-serif";
+    ctx.textAlign = "left"; ctx.textBaseline = "top";
+    ctx.fillText(
+      lang === "zh" ? "s 平面特征值 (右半红区=失稳)" : "s-Plane Poles (RHP=Unstable)",
+      padL, 6
+    );
+
+    // Right sub-panel: Modal Participation Factor Horizontal Bars
+    if (split) {
+      const rx0 = padL + pw + gap;
+      ctx.fillStyle = COLORS.bgPanel;
+      ctx.fillRect(rx0, padT, rightW, ph);
+      ctx.strokeStyle = COLORS.gridMajor;
+      ctx.strokeRect(rx0, padT, rightW, ph);
+
+      ctx.fillStyle = COLORS.text;
+      ctx.font = "600 10.5px system-ui, sans-serif";
+      ctx.textAlign = "left"; ctx.textBaseline = "top";
+      ctx.fillText(
+        lang === "zh" ? "主导模态参与因子 (谁推动极点)" : "Dominant Mode Participation",
+        rx0, 6
+      );
+
+      const labels = global.LabPhysics.STATE_LABELS || {};
+      const blocks = [];
+      if (showGFL && anGFL && anGFL.dominant_participation) {
+        blocks.push({ title: `GFL (${anGFL.least_damped_freq_hz.toFixed(1)}Hz)`, color: COLORS.gfl, items: anGFL.dominant_participation.slice(0, 4) });
+      }
+      if (showGFM && anGFM && anGFM.dominant_participation) {
+        blocks.push({ title: `GFM (${anGFM.least_damped_freq_hz.toFixed(1)}Hz)`, color: COLORS.gfm, items: anGFM.dominant_participation.slice(0, 4) });
+      }
+
+      const bh = blocks.length ? (ph - 12) / blocks.length : ph;
+      blocks.forEach((blk, bi) => {
+        const by0 = padT + 6 + bi * bh;
+        ctx.fillStyle = blk.color;
+        ctx.font = "700 10px 'JetBrains Mono', Consolas, monospace";
+        ctx.textAlign = "left"; ctx.textBaseline = "top";
+        ctx.fillText(blk.title, rx0 + 8, by0);
+
+        const rowH = Math.min(20, (bh - 18) / Math.max(blk.items.length, 1));
+        const barMaxW = Math.max(30, rightW - 118);
+        blk.items.forEach((it, idx) => {
+          const ry = by0 + 16 + idx * rowH;
+          const lblObj = labels[it.state];
+          const txt = lblObj ? (lang === "zh" ? lblObj.zh : lblObj.en) : it.state;
+          ctx.fillStyle = COLORS.text;
+          ctx.font = "10px system-ui, sans-serif";
+          ctx.textAlign = "left"; ctx.textBaseline = "middle";
+          ctx.fillText(txt, rx0 + 8, ry + rowH * 0.45);
+
+          const bx = rx0 + 96;
+          const pct = Math.max(0, Math.min(1, it.factor));
+          ctx.fillStyle = "rgba(148, 163, 184, 0.14)";
+          ctx.fillRect(bx, ry + 2, barMaxW, Math.max(6, rowH - 7));
+          ctx.fillStyle = blk.color;
+          ctx.fillRect(bx, ry + 2, barMaxW * pct, Math.max(6, rowH - 7));
+
+          ctx.fillStyle = COLORS.textDim;
+          ctx.font = "9.5px 'JetBrains Mono', Consolas, monospace";
+          ctx.textAlign = "right";
+          ctx.fillText((pct * 100).toFixed(0) + "%", rx0 + rightW - 5, ry + rowH * 0.45);
+        });
+      });
+    }
+  }
+
+  function _colorForMaxReal(re) {
+    // Emerald (<-15) -> Teal (-2) -> Amber (~0) -> Crimson (>+15)
+    if (re <= -15) return "rgb(14, 116, 78)";
+    if (re < -1.0) {
+      const t = (re + 15) / 14.0;
+      const r = Math.round(14 + t * 50);
+      const g = Math.round(116 + t * 60);
+      const b = Math.round(78 - t * 20);
+      return `rgb(${r},${g},${b})`;
+    }
+    if (re < 1.0) {
+      const t = (re + 1.0) / 2.0;
+      const r = Math.round(180 + t * 60);
+      const g = Math.round(165 - t * 90);
+      const b = Math.round(35);
+      return `rgb(${r},${g},${b})`;
+    }
+    const t = Math.min(1.0, (re - 1.0) / 45.0);
+    const r = Math.round(215 + t * 30);
+    const g = Math.round(70 - t * 48);
+    const b = Math.round(60 - t * 25);
+    return `rgb(${r},${g},${b})`;
+  }
+
+  function _drawStabilityHeatmap(canvas, ctx, w, h, hm, sim, hoverPt, lang) {
+    const padL = 50, padR = 16, padT = 26, padB = 30;
+    const pw = w - padL - padR;
+    const ph = h - padT - padB;
+
+    if (!hm) {
+      ctx.fillStyle = COLORS.textMuted || COLORS.text;
+      ctx.font = "12px system-ui, sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(lang === "zh" ? "正在计算二维稳定域..." : "Computing 2D stability map...", w / 2, h / 2);
+      return;
+    }
+
+    canvas._heatmapRect = { x0: padL, y0: padT, pw, ph, hm };
+
+    const { nx, ny, xs, ys, vals, xMin, xMax, yMin, yMax, xLabel, yLabel } = hm;
+    const cw = pw / nx;
+    const ch = ph / ny;
+
+    // Draw cells
+    for (let j = 0; j < ny; j++) {
+      for (let i = 0; i < nx; i++) {
+        const re = vals[j * nx + i];
+        ctx.fillStyle = _colorForMaxReal(re);
+        const px = padL + i * cw;
+        const py = padT + (ny - 1 - j) * ch;
+        ctx.fillRect(px, py, cw + 0.8, ch + 0.8);
+      }
+    }
+
+    // Draw crisp white stability boundary contour where max Re(lambda) = 0
+    const mapX = (v) => padL + ((v - xMin) / Math.max(xMax - xMin, 1e-6)) * pw;
+    const mapY = (v) => padT + (1.0 - (v - yMin) / Math.max(yMax - yMin, 1e-6)) * ph;
+
+    ctx.save();
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    for (let j = 0; j < ny - 1; j++) {
+      for (let i = 0; i < nx - 1; i++) {
+        const v00 = vals[j * nx + i];
+        const v10 = vals[j * nx + (i + 1)];
+        const v01 = vals[(j + 1) * nx + i];
+        const v11 = vals[(j + 1) * nx + (i + 1)];
+        const pts = [];
+        const interp = (a, b, x1, y1, x2, y2) => {
+          if ((a <= 0 && b > 0) || (a > 0 && b <= 0)) {
+            const f = (0 - a) / (b - a);
+            pts.push([x1 + f * (x2 - x1), y1 + f * (y2 - y1)]);
+          }
+        };
+        const x0c = mapX(xs[i]), x1c = mapX(xs[i + 1]);
+        const y0c = mapY(ys[j]), y1c = mapY(ys[j + 1]);
+        interp(v00, v10, x0c, y0c, x1c, y0c);
+        interp(v10, v11, x1c, y0c, x1c, y1c);
+        interp(v01, v11, x0c, y1c, x1c, y1c);
+        interp(v00, v01, x0c, y0c, x0c, y1c);
+        if (pts.length >= 2) {
+          ctx.moveTo(pts[0][0], pts[0][1]);
+          ctx.lineTo(pts[1][0], pts[1][1]);
+        }
+      }
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    // Frame + axes ticks
+    ctx.strokeStyle = COLORS.gridMajor;
+    ctx.strokeRect(padL, padT, pw, ph);
+
+    ctx.font = "10px 'JetBrains Mono', Consolas, monospace";
+    for (let k = 0; k <= 4; k++) {
+      const xv = xMin + (k / 4) * (xMax - xMin);
+      const px = mapX(xv);
+      ctx.fillStyle = COLORS.textDim;
+      ctx.textAlign = "center"; ctx.textBaseline = "top";
+      ctx.fillText(xv.toFixed(1), px, padT + ph + 4);
+
+      const yv = yMin + (k / 4) * (yMax - yMin);
+      const py = mapY(yv);
+      ctx.textAlign = "right"; ctx.textBaseline = "middle";
+      ctx.fillText(yv.toFixed(0), padL - 5, py);
+    }
+
+    // Current operating point crosshair pin
+    if (sim) {
+      let curX, curY;
+      if (hm.mapKind === "gfl_scr_pll") {
+        curX = sim.grid.scr; curY = sim.gfl.f_pll;
+      } else if (hm.variant === "droop_dvc") {
+        curX = sim.grid.scr; curY = sim.gfm.d_virt;
+      } else {
+        curX = sim.gfm.j_virt; curY = sim.gfm.d_virt;
+      }
+      if (curX >= xMin && curX <= xMax && curY >= yMin && curY <= yMax) {
+        const cx = mapX(curX), cy = mapY(curY);
+        ctx.save();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 6.5, 0, Math.PI * 2);
+        ctx.moveTo(cx - 10, cy); ctx.lineTo(cx + 10, cy);
+        ctx.moveTo(cx, cy - 10); ctx.lineTo(cx, cy + 10);
+        ctx.stroke();
+        ctx.fillStyle = "#38bdf8";
+        ctx.beginPath(); ctx.arc(cx, cy, 3.2, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // Hover tooltip
+    if (hoverPt) {
+      const msg = `${xLabel}=${hoverPt.x.toFixed(2)}, ${yLabel}=${hoverPt.y.toFixed(1)} | Re=${hoverPt.re >= 0 ? "+" : ""}${hoverPt.re.toFixed(1)} (${hoverPt.re > 0.05 ? "UNSTABLE" : "STABLE"})`;
+      ctx.save();
+      ctx.font = "600 10px 'JetBrains Mono', Consolas, monospace";
+      const tw = ctx.measureText(msg).width;
+      const bx = Math.min(padL + pw - tw - 14, Math.max(padL + 6, hoverPt.px + 10));
+      const by = Math.max(padT + 6, hoverPt.py - 24);
+      ctx.fillStyle = "rgba(7, 11, 17, 0.90)";
+      ctx.strokeStyle = "#38bdf8";
+      ctx.fillRect(bx, by, tw + 10, 18);
+      ctx.strokeRect(bx, by, tw + 10, 18);
+      ctx.fillStyle = "#f8fafc";
+      ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      ctx.fillText(msg, bx + 5, by + 9);
+      ctx.restore();
+    }
+
+    // Title & axis labels
+    ctx.fillStyle = COLORS.text;
+    ctx.font = "600 11px system-ui, sans-serif";
+    ctx.textAlign = "left"; ctx.textBaseline = "top";
+    const mapTitle = lang === "zh"
+      ? `稳定域相图 (${xLabel} × ${yLabel})  — 点击任意格跳转工况 [白线: Re=0]`
+      : `Stability Phase Map (${xLabel} × ${yLabel}) — Click any point to jump [White: Re=0]`;
+    ctx.fillText(mapTitle, padL, 6);
+
+    ctx.fillStyle = COLORS.textDim;
+    ctx.font = "600 10px 'JetBrains Mono', Consolas, monospace";
+    ctx.textAlign = "right"; ctx.textBaseline = "top";
+    ctx.fillText(xLabel, padL + pw, padT + ph + 15);
+  }
+
+  global.LabCharts = {
+    drawOscilloscope,
+    drawPhasePortrait,
+    drawPhasorDiagram,
+    drawStabilityAnalyzer,
+  };
+})(typeof window !== "undefined" ? window : globalThis);
+
+</script>
+<script>
+// === js/app.js ===
+/**
+ * WeakGrid-GFM Lab — Interactive Application Controller
+ * Drives 60 FPS real-time RK4 simulation, live small-signal impedance/eigenvalue
+ * recomputation, presets, fault injection, bilingual i18n, and CSV export.
+ */
+
+(function () {
+  "use strict";
+
+  const P = window.LabPhysics;
+  const C = window.LabCharts;
+
+  // Internationalization dictionary
+  const I18N = {
+    zh: {
+      title: "弱电网与构网型逆变器（GFM / VSG）交互式失稳实验室",
+      mode_twin: "双机对比 GFL vs GFM",
+      pause: "暂停",
+      play: "运行",
+      reset: "重置平衡",
+      export_json: "导出工况",
+      import_json: "导入工况",
+      theory_btn: "方程与适用域",
+      sec_presets: "典型失稳与故障场景",
+      sec_disturb: "一键扰动与故障注入",
+      ev_sag: "⚡ 深度短路 LVRT",
+      ev_phase: "📐 相位跳变 -35°",
+      ev_freq: "📉 频率跌落 -0.5Hz",
+      ev_pstep: "📈 功率阶跃 +0.2",
+      ev_scr: "🔌 N-1 线路跳闸 (SCR 骤降至 1.4)",
+      sec_grid: "交流弱电网参数",
+      lbl_scr: "短路比 SCR",
+      lbl_xr: "电网阻抗比 X/R",
+      lbl_pref: "有功功率指令 P_ref (pu)",
+      lbl_qref: "无功功率指令 Q_ref (pu)",
+      sec_gfm: "构网型 GFM 控制架构",
+      var_vsg: "VSG 虚拟导纳",
+      var_droop: "P-f 下垂直控",
+      lbl_j: "虚拟惯量 J = 2H (s)",
+      lbl_d: "虚拟阻尼系数 D (pu)",
+      lbl_xv: "虚拟同步电抗 X_v (pu)",
+      lbl_kq: "Q-V 下垂系数 k_q",
+      lbl_vilvrt: "自适应虚拟阻抗 LVRT 限流",
+      lbl_pfreeze: "故障期有功降载防功角失步",
+      sec_gfl: "跟网型 GFL (SRF-PLL) 控制",
+      lbl_fpll: "锁相环带宽 f_PLL (Hz)",
+      lbl_zpll: "PLL 阻尼比 ζ_PLL",
+      lbl_kff: "电压前馈系数 k_ff",
+      lbl_gfllvrt: "LVRT 无功电流优先支撑",
+      kpi_mode: "主导模态",
+      inst_scope: "实时数字示波器 (10 kHz RK4)",
+      tab_dq: "dq 频率/功率/电压",
+      tab_abc: "三相瞬时 abc EMT",
+      inst_stab: "小信号阻抗稳定性分析仪",
+      tab_nyq: "奈奎斯特",
+      tab_bode: "波特图",
+      tab_poles: "极点/参与",
+      tab_heatmap: "稳定域相图",
+      inst_phase: "功角动态轨迹与静态极限",
+      tab_portrait: "相轨迹 δ-Δf",
+      tab_pdelta: "功角曲线 P-δ",
+      inst_phasor: "同步旋转相量图 (D-Q 帧)",
+      modal_title: "电气内核数学模型、文献基准与适用域",
+    },
+    en: {
+      title: "Weak Grid & Grid-Forming (GFM / VSG) Instability Lab",
+      mode_twin: "Twin: GFL vs GFM",
+      pause: "Pause",
+      play: "Run",
+      reset: "Reset Eq",
+      export_json: "Export Case",
+      import_json: "Import Case",
+      theory_btn: "Model & Scope",
+      sec_presets: "Curated Instability Scenarios",
+      sec_disturb: "One-Click Disturbance Injectors",
+      ev_sag: "⚡ Deep Sag LVRT",
+      ev_phase: "📐 Phase Jump -35°",
+      ev_freq: "📉 Freq Drop -0.5Hz",
+      ev_pstep: "📈 Power Step +0.2",
+      ev_scr: "🔌 N-1 Line Trip (SCR → 1.4)",
+      sec_grid: "Weak AC Grid Parameters",
+      lbl_scr: "Short-Circuit Ratio (SCR)",
+      lbl_xr: "Grid X/R Ratio",
+      lbl_pref: "Active Power P_ref (pu)",
+      lbl_qref: "Reactive Power Q_ref (pu)",
+      sec_gfm: "Grid-Forming Architecture",
+      var_vsg: "VSG Virtual Adm",
+      var_droop: "P-f Droop DVC",
+      lbl_j: "Virtual Inertia J = 2H (s)",
+      lbl_d: "Virtual Damping D (pu)",
+      lbl_xv: "Virtual Reactance X_v (pu)",
+      lbl_kq: "Q-V Droop Gain k_q",
+      lbl_vilvrt: "Adaptive Virtual-Z LVRT Limiter",
+      lbl_pfreeze: "Fault Active-Power Freeze",
+      sec_gfl: "Grid-Following (GFL / SRF-PLL)",
+      lbl_fpll: "PLL Bandwidth f_PLL (Hz)",
+      lbl_zpll: "PLL Damping ζ_PLL",
+      lbl_kff: "Voltage Feedforward k_ff",
+      lbl_gfllvrt: "LVRT Reactive Priority",
+      kpi_mode: "Dominant Mode",
+      inst_scope: "Real-Time Oscilloscope (10 kHz RK4)",
+      tab_dq: "dq Freq / Power / V",
+      tab_abc: "3-Phase abc EMT",
+      inst_stab: "Small-Signal Impedance Stability",
+      tab_nyq: "Nyquist",
+      tab_bode: "Bode",
+      tab_poles: "Poles & PF",
+      tab_heatmap: "Phase Map",
+      inst_phase: "Power-Angle Trajectory & Limit",
+      tab_portrait: "Phase δ-Δf",
+      tab_pdelta: "Curve P-δ",
+      inst_phasor: "Synchronous Phasor Diagram (D-Q)",
+      modal_title: "Electrical Kernel, External Benchmarks & Scope of Validity",
+    },
+  };
+
+  // App state
+  const state = {
+    lang: "zh",
+    running: true,
+    speed: 0.5,
+    viewMode: "twin",      // twin | gfl | gfm
+    scopeMode: "dq",       // dq | abc
+    stabTab: "nyquist",    // nyquist | bode | poles | heatmap
+    heatmapKind: "gfl_scr_pll", // gfl_scr_pll | gfm_map
+    heatmap: null,
+    heatmapHover: null,
+    portraitMode: "phase", // phase | pdelta
+    currentPreset: "weak_pll_instability",
+    anGFL: null,
+    anGFM: null,
+  };
+
+  const sim = new P.TwinLabSimulator();
+
+  // DOM helpers
+  const $ = (id) => document.getElementById(id);
+  const cvScope = $("cvScope");
+  const cvStability = $("cvStability");
+  const cvPortrait = $("cvPortrait");
+  const cvPhasor = $("cvPhasor");
+
+  function applyI18n() {
+    const dict = I18N[state.lang];
+    document.querySelectorAll("[data-i18n]").forEach((el) => {
+      const k = el.getAttribute("data-i18n");
+      if (dict[k]) el.textContent = dict[k];
+    });
+    $("btnLang").textContent = state.lang === "zh" ? "EN" : "中文";
+    updatePlayPauseButton();
+    populatePresets(true);
+  }
+
+  function updatePlayPauseButton() {
+    const dict = I18N[state.lang];
+    $("btnPlayPause").innerHTML = state.running
+      ? `⏸ <span>${dict.pause}</span>`
+      : `▶ <span>${dict.play}</span>`;
+  }
+
+  function populatePresets(keepSelected) {
+    const sel = $("presetSelect");
+    const cur = keepSelected ? state.currentPreset : "weak_pll_instability";
+    sel.innerHTML = "";
+    for (const key of Object.keys(P.PRESETS)) {
+      const pr = P.PRESETS[key];
+      const opt = document.createElement("option");
+      opt.value = key;
+      opt.textContent = state.lang === "zh" ? pr.name_zh : pr.name_en;
+      if (key === cur) opt.selected = true;
+      sel.appendChild(opt);
+    }
+    const pr = P.PRESETS[cur];
+    if (pr) $("presetDesc").textContent = state.lang === "zh" ? pr.desc_zh : pr.desc_en;
+  }
+
+  function syncSlidersFromSim() {
+    const g = sim.grid, l = sim.gfl, m = sim.gfm;
+    $("sl_scr").value = g.scr;        $("val_scr").textContent = g.scr.toFixed(2);
+    $("sl_xr").value = g.xr_ratio;    $("val_xr").textContent = g.xr_ratio.toFixed(1);
+    $("sl_pref").value = m.p_ref;     $("val_pref").textContent = m.p_ref.toFixed(2);
+    $("sl_qref").value = m.q_ref;     $("val_qref").textContent = m.q_ref.toFixed(2);
+
+    $("sl_j").value = m.j_virt;       $("val_j").textContent = m.j_virt.toFixed(1) + " s";
+    $("sl_d").value = m.d_virt;       $("val_d").textContent = m.d_virt.toFixed(1);
+    $("sl_xv").value = m.x_v;         $("val_xv").textContent = m.x_v.toFixed(2);
+    $("sl_kq").value = m.k_q;         $("val_kq").textContent = m.k_q.toFixed(2);
+    $("chk_vilvrt").checked = !!m.vi_lvrt_enabled;
+    $("chk_pfreeze").checked = !!m.p_freeze_lvrt;
+
+    $("sl_fpll").value = l.f_pll;     $("val_fpll").textContent = l.f_pll.toFixed(1) + " Hz";
+    $("sl_zpll").value = l.zeta_pll;  $("val_zpll").textContent = l.zeta_pll.toFixed(2);
+    $("sl_kff").value = l.k_ff;       $("val_kff").textContent = l.k_ff.toFixed(2);
+    $("chk_gfllvrt").checked = !!l.lvrt_enabled;
+
+    // Sync GFM variant segmented button & inertia slider state
+    const v = m.variant || "vsg_va";
+    $("gfmVariantSeg").querySelectorAll("button").forEach((b) => {
+      b.classList.toggle("active", b.getAttribute("data-val") === v);
+    });
+    $("row_j").style.opacity = v === "droop_dvc" ? "0.42" : "1";
+    $("kpiGFMTitle").textContent = v === "droop_dvc" ? "GFM / Droop-DVC" : "GFM / VSG";
+  }
+
+  function activeLargeSignalReasons() {
+    const L = sim.latestGFL;
+    const M = sim.latestGFM;
+    const tags = [];
+    if (state.viewMode !== "gfm" && L && !sim.gflDiverged) {
+      if (L.lvrt_active) tags.push("GFL-LVRT");
+      if (L.v_sat) tags.push("GFL-V_max");
+    }
+    if (state.viewMode !== "gfl" && M && !sim.gfmDiverged) {
+      if (M.vi_active) tags.push("GFM-VI限流");
+      if (M.i_sat && !M.vi_active) tags.push("GFM-I_max");
+      if (M.v_sat) tags.push("GFM-V_max");
+    }
+    return tags;
+  }
+
+  function updateLargeSignalBanner() {
+    const banner = $("largeSignalBanner");
+    if (!banner) return;
+    const tags = activeLargeSignalReasons();
+    if (tags.length > 0) {
+      banner.classList.add("active");
+      $("largeSignalText").textContent = state.lang === "zh"
+        ? "⚠ 当前处于 LVRT / 饱和限幅大信号暂态：小信号阻抗判据（GNC / Bode）与 s 平面特征值在此期间不成立，请以时域示波器与相轨迹为准。"
+        : "⚠ Large-Signal LVRT / Limiter Active: Small-signal criteria (GNC / Bode / s-plane) do NOT apply during saturation — rely on time-domain scope & phase portrait.";
+      $("largeSignalTags").textContent = tags.join(" · ");
+    } else {
+      banner.classList.remove("active");
+    }
+  }
+
+  function isLargeSignalActive() {
+    return activeLargeSignalReasons().length > 0;
+  }
+
+  function drawStabilityNow() {
+    C.drawStabilityAnalyzer(
+      cvStability, state.anGFL, state.anGFM, state.viewMode, state.stabTab, state.lang,
+      {
+        heatmap: state.heatmap,
+        sim,
+        hoverPt: state.heatmapHover,
+        largeSignalActive: isLargeSignalActive(),
+      }
+    );
+  }
+
+  function recomputeHeatmapIfVisible() {
+    if (state.stabTab === "heatmap") {
+      state.heatmap = P.computeStabilityHeatmap(state.heatmapKind, sim.grid, sim.gfl, sim.gfm);
+      drawStabilityNow();
+    } else {
+      state.heatmap = null;
+    }
+  }
+
+  let analysisTimer = null;
+  function scheduleSmallSignalAnalysis(immediate, refreshMap) {
+    const run = () => {
+      state.anGFL = P.analyzeSmallSignal("gfl", sim.grid, sim.gfl, 96);
+      state.anGFM = P.analyzeSmallSignal("gfm", sim.grid, sim.gfm, 96);
+      updateStabilityKPIs();
+      if (refreshMap && state.stabTab === "heatmap") {
+        state.heatmap = P.computeStabilityHeatmap(state.heatmapKind, sim.grid, sim.gfl, sim.gfm);
+      }
+      drawStabilityNow();
+    };
+    if (analysisTimer) clearTimeout(analysisTimer);
+    if (immediate) run();
+    else analysisTimer = setTimeout(run, 45);
+  }
+
+  function loadPreset(key, autoInject) {
+    const pr = P.PRESETS[key];
+    if (!pr) return;
+    state.currentPreset = key;
+    const keepVariant = sim.gfm.variant || "vsg_va";
+    Object.assign(sim.grid, P.defaultGrid(), pr.grid);
+    Object.assign(sim.gfl, P.defaultGFL(), pr.gfl);
+    Object.assign(sim.gfm, P.defaultGFM(), pr.gfm, { variant: keepVariant });
+    syncSlidersFromSim();
+    $("presetDesc").textContent = state.lang === "zh" ? pr.desc_zh : pr.desc_en;
+
+    sim.reset();
+    // Run 120 ms of calm pre-event trace, then schedule preset disturbance cleanly
+    sim.stepDuration(0.12);
+    if (autoInject && pr.event && pr.event.kind !== "none") {
+      sim.injectEvent(Object.assign({}, pr.event, { t_start: sim.t + 0.08 }));
+    }
+    scheduleSmallSignalAnalysis(true, true);
+    renderAll();
+  }
+
+  function updateStabilityKPIs() {
+    const applyBadge = (el, status, diverged) => {
+      const st = diverged ? "UNSTABLE" : (status || "STABLE");
+      el.textContent = st;
+      el.className = "badge " + (st === "STABLE" ? "badge-stable" : st === "MARGINAL" ? "badge-marginal" : "badge-unstable");
+    };
+
+    if (state.anGFM) {
+      const a = state.anGFM;
+      applyBadge($("badgeGFM"), a.status, sim.gfmDiverged);
+      $("m_gfm_pm").textContent = (a.phase_margin_deg >= 0 ? "+" : "") + a.phase_margin_deg.toFixed(1) + "°";
+      $("m_gfm_pm").style.color = a.status === "UNSTABLE" ? "#fb7185" : (a.status === "MARGINAL" ? "#fde047" : "#34d399");
+      $("m_gfm_mode").textContent = `${a.least_damped_freq_hz.toFixed(1)}Hz ζ=${a.least_damped_zeta.toFixed(2)}`;
+    }
+    if (state.anGFL) {
+      const a = state.anGFL;
+      applyBadge($("badgeGFL"), a.status, sim.gflDiverged);
+      $("m_gfl_pm").textContent = (a.phase_margin_deg >= 0 ? "+" : "") + a.phase_margin_deg.toFixed(1) + "°";
+      $("m_gfl_pm").style.color = a.status === "UNSTABLE" ? "#fb7185" : (a.status === "MARGINAL" ? "#fde047" : "#34d399");
+      $("m_gfl_mode").textContent = `${a.least_damped_freq_hz.toFixed(1)}Hz ζ=${a.least_damped_zeta.toFixed(2)}`;
+    }
+  }
+
+  function updateLiveTelemetry() {
+    $("simClock").textContent = "t = " + sim.t.toFixed(2) + " s";
+    const M = sim.latestGFM;
+    const L = sim.latestGFL;
+    const wrap = (rad) => {
+      let d = (rad * 180) / Math.PI;
+      while (d > 180) d -= 360;
+      while (d < -180) d += 360;
+      return d;
+    };
+
+    if (M && !sim.gfmDiverged) {
+      $("m_gfm_f").textContent = M.freq_hz.toFixed(2);
+      $("m_gfm_d").textContent = wrap(M.delta_rel_rad).toFixed(1) + "°";
+      $("m_gfm_pv").textContent = `${M.p_pcc.toFixed(2)} / ${M.v_p_mag.toFixed(2)}`;
+    } else {
+      $("m_gfm_f").textContent = "TRIP";
+      $("m_gfm_d").textContent = "--";
+      $("m_gfm_pv").textContent = "TRIP";
+    }
+
+    if (L && !sim.gflDiverged) {
+      $("m_gfl_f").textContent = L.freq_hz.toFixed(2);
+      $("m_gfl_d").textContent = wrap(L.delta_rel_rad).toFixed(1) + "°";
+      $("m_gfl_pv").textContent = `${L.p_pcc.toFixed(2)} / ${L.v_p_mag.toFixed(2)}`;
+    } else {
+      $("m_gfl_f").textContent = "TRIP";
+      $("m_gfl_d").textContent = "--";
+      $("m_gfl_pv").textContent = "TRIP";
+    }
+
+    $("kpiCardGFM").style.opacity = state.viewMode === "gfl" ? "0.38" : "1";
+    $("kpiCardGFL").style.opacity = state.viewMode === "gfm" ? "0.38" : "1";
+    updateLargeSignalBanner();
+  }
+
+  function renderAll() {
+    updateLiveTelemetry();
+    C.drawOscilloscope(cvScope, sim, state.viewMode, state.scopeMode, state.lang);
+    C.drawPhasePortrait(cvPortrait, sim, state.viewMode, state.portraitMode, state.lang);
+    C.drawPhasorDiagram(cvPhasor, sim, state.viewMode, state.lang);
+    drawStabilityNow();
+  }
+
+  // Bind segmented button groups
+  function bindSegmented(containerId, onChange) {
+    const el = $(containerId);
+    el.querySelectorAll("button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        el.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        onChange(btn.getAttribute("data-val"));
+      });
+    });
+  }
+
+  function bindSlider(id, valId, fmt, onVal) {
+    const sl = $(id);
+    const vl = $(valId);
+    sl.addEventListener("input", () => {
+      const v = parseFloat(sl.value);
+      vl.textContent = fmt(v);
+      onVal(v);
+      scheduleSmallSignalAnalysis(false);
+    });
+  }
+
+  // Wire all controls
+  bindSegmented("viewModeSeg", (v) => { state.viewMode = v; renderAll(); });
+  bindSegmented("speedSeg", (v) => { state.speed = parseFloat(v); });
+  bindSegmented("scopeModeSeg", (v) => { state.scopeMode = v; renderAll(); });
+  bindSegmented("stabTabSeg", (v) => {
+    state.stabTab = v;
+    $("heatmapKindSeg").style.display = v === "heatmap" ? "inline-flex" : "none";
+    cvStability.style.cursor = v === "heatmap" ? "crosshair" : "default";
+    if (v === "heatmap" && !state.heatmap) {
+      state.heatmap = P.computeStabilityHeatmap(state.heatmapKind, sim.grid, sim.gfl, sim.gfm);
+    }
+    renderAll();
+  });
+  bindSegmented("heatmapKindSeg", (v) => {
+    state.heatmapKind = v;
+    state.heatmap = P.computeStabilityHeatmap(v, sim.grid, sim.gfl, sim.gfm);
+    drawStabilityNow();
+  });
+  bindSegmented("gfmVariantSeg", (v) => {
+    sim.gfm.variant = v;
+    syncSlidersFromSim();
+    sim.reset();
+    sim.stepDuration(0.10);
+    scheduleSmallSignalAnalysis(true, true);
+    renderAll();
+  });
+  bindSegmented("portraitSeg", (v) => { state.portraitMode = v; renderAll(); });
+
+  bindSlider("sl_scr", "val_scr", (v) => v.toFixed(2), (v) => { sim.grid.scr = v; });
+  bindSlider("sl_xr", "val_xr", (v) => v.toFixed(1), (v) => { sim.grid.xr_ratio = v; state.heatmap = null; });
+  bindSlider("sl_pref", "val_pref", (v) => v.toFixed(2), (v) => { sim.gfl.p_ref = v; sim.gfm.p_ref = v; state.heatmap = null; });
+  bindSlider("sl_qref", "val_qref", (v) => v.toFixed(2), (v) => { sim.gfl.q_ref = v; sim.gfm.q_ref = v; state.heatmap = null; });
+
+  bindSlider("sl_j", "val_j", (v) => v.toFixed(1) + " s", (v) => { sim.gfm.j_virt = v; });
+  bindSlider("sl_d", "val_d", (v) => v.toFixed(1), (v) => { sim.gfm.d_virt = v; });
+  bindSlider("sl_xv", "val_xv", (v) => v.toFixed(2), (v) => { sim.gfm.x_v = v; state.heatmap = null; });
+  bindSlider("sl_kq", "val_kq", (v) => v.toFixed(2), (v) => { sim.gfm.k_q = v; state.heatmap = null; });
+
+  bindSlider("sl_fpll", "val_fpll", (v) => v.toFixed(1) + " Hz", (v) => { sim.gfl.f_pll = v; });
+  bindSlider("sl_zpll", "val_zpll", (v) => v.toFixed(2), (v) => { sim.gfl.zeta_pll = v; state.heatmap = null; });
+  bindSlider("sl_kff", "val_kff", (v) => v.toFixed(2), (v) => { sim.gfl.k_ff = v; state.heatmap = null; });
+
+  // Interactive Hover + Click-to-Jump on Stability Heatmap
+  function heatmapCoordsFromEvent(e) {
+    const meta = cvStability._heatmapRect;
+    if (!meta || state.stabTab !== "heatmap") return null;
+    const rect = cvStability.getBoundingClientRect();
+    const px = e.clientX - rect.left;
+    const py = e.clientY - rect.top;
+    if (px < meta.x0 || px > meta.x0 + meta.pw || py < meta.y0 || py > meta.y0 + meta.ph) return null;
+    const fx = (px - meta.x0) / meta.pw;
+    const fy = 1.0 - (py - meta.y0) / meta.ph;
+    const hm = meta.hm;
+    const xVal = hm.xMin + fx * (hm.xMax - hm.xMin);
+    const yVal = hm.yMin + fy * (hm.yMax - hm.yMin);
+    const ci = Math.min(hm.nx - 1, Math.max(0, Math.floor(fx * hm.nx)));
+    const cj = Math.min(hm.ny - 1, Math.max(0, Math.floor(fy * hm.ny)));
+    return { px, py, x: xVal, y: yVal, re: hm.vals[cj * hm.nx + ci], hm };
+  }
+
+  cvStability.addEventListener("mousemove", (e) => {
+    if (state.stabTab !== "heatmap") return;
+    state.heatmapHover = heatmapCoordsFromEvent(e);
+    drawStabilityNow();
+  });
+  cvStability.addEventListener("mouseleave", () => {
+    if (state.heatmapHover) {
+      state.heatmapHover = null;
+      drawStabilityNow();
+    }
+  });
+  cvStability.addEventListener("click", (e) => {
+    const pt = heatmapCoordsFromEvent(e);
+    if (!pt) return;
+    if (pt.hm.mapKind === "gfl_scr_pll") {
+      sim.grid.scr = Math.round(pt.x * 20) / 20;
+      sim.gfl.f_pll = Math.round(pt.y * 2) / 2;
+    } else if (pt.hm.variant === "droop_dvc") {
+      sim.grid.scr = Math.round(pt.x * 20) / 20;
+      sim.gfm.d_virt = Math.round(pt.y * 2) / 2;
+    } else {
+      sim.gfm.j_virt = Math.round(pt.x * 2) / 2;
+      sim.gfm.d_virt = Math.round(pt.y * 2) / 2;
+    }
+    syncSlidersFromSim();
+    sim.reset();
+    sim.stepDuration(0.08);
+    // Inject a gentle 0.05 pu power nudge so unstable modes visibly excite right away!
+    sim.injectEvent({ kind: "p_step", dp_step: 0.05, t_start: sim.t + 0.03 });
+    scheduleSmallSignalAnalysis(true, false);
+    renderAll();
+  });
+
+  $("chk_vilvrt").addEventListener("change", (e) => { sim.gfm.vi_lvrt_enabled = e.target.checked; });
+  $("chk_pfreeze").addEventListener("change", (e) => { sim.gfm.p_freeze_lvrt = e.target.checked; });
+  $("chk_gfllvrt").addEventListener("change", (e) => { sim.gfl.lvrt_enabled = e.target.checked; });
+
+  $("presetSelect").addEventListener("change", (e) => loadPreset(e.target.value, true));
+
+  $("btnPlayPause").addEventListener("click", () => {
+    state.running = !state.running;
+    updatePlayPauseButton();
+  });
+
+  $("btnReset").addEventListener("click", () => {
+    sim.reset();
+    scheduleSmallSignalAnalysis(true);
+    renderAll();
+  });
+
+  // One-click disturbance buttons
+  $("btnFaultSag").addEventListener("click", () => {
+    sim.injectEvent({ kind: "sag", duration: 0.25, v_sag: 0.20 });
+  });
+  $("btnFaultPhase").addEventListener("click", () => {
+    sim.injectEvent({ kind: "phase_jump", phase_deg: -35.0 });
+  });
+  $("btnFaultFreq").addEventListener("click", () => {
+    sim.injectEvent({ kind: "freq_drop", df_hz: -0.5, rocof_hz_s: -1.5 });
+  });
+  $("btnFaultPstep").addEventListener("click", () => {
+    sim.injectEvent({ kind: "p_step", dp_step: 0.20 });
+  });
+  $("btnFaultScrDrop").addEventListener("click", () => {
+    sim.grid.scr = 1.40;
+    $("sl_scr").value = 1.40;
+    $("val_scr").textContent = "1.40";
+    sim.eventMarkers.push({ t: sim.t, kind: "scr_drop" });
+    scheduleSmallSignalAnalysis(true);
+  });
+
+  // CSV Export
+  $("btnExportCSV").addEventListener("click", () => {
+    const csv = sim.exportCSV();
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `weak_grid_lab_SCR${sim.grid.scr.toFixed(2)}_t${sim.t.toFixed(1)}s.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+
+  // Reproducible Case JSON Export / Import (weak-grid-lab/case/v1)
+  $("btnExportJSON").addEventListener("click", () => {
+    const payload = sim.exportCaseJSON({ preset: state.currentPreset, viewMode: state.viewMode });
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `weak_grid_case_SCR${sim.grid.scr.toFixed(2)}_${sim.gfm.variant}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+
+  $("btnImportJSON").addEventListener("click", () => $("fileImportJSON").click());
+  $("fileImportJSON").addEventListener("change", (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result));
+        const meta = sim.importCaseJSON(parsed);
+        state.viewMode = meta.viewMode || "twin";
+        $("viewModeSeg").querySelectorAll("button").forEach((b) => {
+          b.classList.toggle("active", b.getAttribute("data-val") === state.viewMode);
+        });
+        syncSlidersFromSim();
+        sim.stepDuration(0.10);
+        if (meta.event && meta.event.kind && meta.event.kind !== "none") {
+          sim.injectEvent(Object.assign({}, meta.event, { t_start: sim.t + 0.08 }));
+        }
+        scheduleSmallSignalAnalysis(true, true);
+        renderAll();
+      } catch (err) {
+        alert((state.lang === "zh" ? "工况 JSON 解析失败: " : "Failed to parse Case JSON: ") + err.message);
+      }
+      e.target.value = "";
+    };
+    reader.readAsText(file);
+  });
+
+  // Theory modal
+  $("btnTheory").addEventListener("click", () => $("theoryModal").classList.add("open"));
+  $("btnCloseModal").addEventListener("click", () => $("theoryModal").classList.remove("open"));
+  $("theoryModal").addEventListener("click", (e) => {
+    if (e.target === $("theoryModal")) $("theoryModal").classList.remove("open");
+  });
+
+  // Language toggle
+  $("btnLang").addEventListener("click", () => {
+    state.lang = state.lang === "zh" ? "en" : "zh";
+    applyI18n();
+    renderAll();
+  });
+
+  window.addEventListener("resize", () => renderAll());
+
+  // 60 FPS animation loop
+  let lastFrame = performance.now();
+  let prevLargeSig = false;
+  function tick(now) {
+    const elapsedSec = Math.min(0.04, Math.max(0.0, (now - lastFrame) / 1000.0));
+    lastFrame = now;
+    if (state.running && elapsedSec > 0) {
+      sim.stepDuration(elapsedSec * state.speed);
+      updateLiveTelemetry();
+      C.drawOscilloscope(cvScope, sim, state.viewMode, state.scopeMode, state.lang);
+      C.drawPhasePortrait(cvPortrait, sim, state.viewMode, state.portraitMode, state.lang);
+      C.drawPhasorDiagram(cvPhasor, sim, state.viewMode, state.lang);
+      const curLargeSig = isLargeSignalActive();
+      if (curLargeSig !== prevLargeSig) {
+        prevLargeSig = curLargeSig;
+        drawStabilityNow();
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  // Expose handle for automated testing & inspection
+  window.__WeakGridLab = { sim, state, loadPreset, renderAll };
+
+  // Boot with the iconic Weak Grid PLL Instability vs GFM stability preset!
+  applyI18n();
+  loadPreset("weak_pll_instability", true);
+  requestAnimationFrame(tick);
+})();
+
+</script>
+</body>
+</html>

@@ -1,0 +1,200 @@
+/**
+ * Zero-dependency universal JavaScript test suite for WeakGrid-GFM Lab.
+ * Runs identically in:
+ *   1. Node.js CI:     node web/tests/test_web_engine.js
+ *   2. Browser Runner: web/tests/runner.html
+ *
+ * Verifies:
+ *   - 18-point Python-vs-JS Golden Cross-Verification (6 presets x 3 architectures)
+ *   - Time-domain 10 kHz RK4 LVRT ride-through & runtime warning-banner trigger flags
+ *   - Grid frequency drop synthetic inertia response
+ *   - 2D Stability Phase Map heatmap generation (GFL & GFM)
+ *   - Reproducible Case JSON export/import roundtrip
+ */
+
+(function (global) {
+  "use strict";
+
+  const isNode = typeof module !== "undefined" && module.exports && typeof require === "function";
+
+  let LA, P, GOLDEN;
+  if (isNode) {
+    const path = require("path");
+    const jsDir = path.resolve(__dirname, "..", "js");
+    require(path.join(jsDir, "math_linalg.js"));
+    require(path.join(jsDir, "physics_engine.js"));
+    GOLDEN = require(path.join(__dirname, "golden_reference.js"));
+    LA = globalThis.LabLinAlg;
+    P = globalThis.LabPhysics;
+  } else {
+    LA = global.LabLinAlg;
+    P = global.LabPhysics;
+    GOLDEN = global.LabGoldenCases;
+  }
+
+  function assert(cond, msg) {
+    if (!cond) throw new Error("Assertion failed: " + msg);
+  }
+
+  function assertClose(actual, expected, tol, label) {
+    const diff = Math.abs(actual - expected);
+    if (!Number.isFinite(actual) || diff > tol) {
+      throw new Error(
+        `${label}: expected ${expected} +/- ${tol}, got ${actual} (diff=${diff.toFixed(5)})`
+      );
+    }
+  }
+
+  function runAllWebTests() {
+    const results = [];
+    const run = (name, fn) => {
+      const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
+      try {
+        fn();
+        const ms = (typeof performance !== "undefined" ? performance.now() : Date.now()) - t0;
+        results.push({ name, ok: true, ms: +ms.toFixed(1) });
+      } catch (err) {
+        const ms = (typeof performance !== "undefined" ? performance.now() : Date.now()) - t0;
+        results.push({ name, ok: false, ms: +ms.toFixed(1), error: err.message });
+      }
+    };
+
+    // 1. 18-point Python-vs-JS Golden Cross-Verification
+    assert(Array.isArray(GOLDEN) && GOLDEN.length === 18, "Expected 18 golden reference cases");
+    for (const tc of GOLDEN) {
+      run(`golden:${tc.id}`, () => {
+        const an = P.analyzeSmallSignal(tc.mode, tc.grid, tc.params, 140, false);
+        const exp = tc.expected;
+        assert(an.eq_ok === exp.eq_ok, `eq_ok mismatch (${an.eq_ok} vs ${exp.eq_ok})`);
+        assert(an.status === exp.status, `status mismatch (${an.status} vs ${exp.status})`);
+        assertClose(an.max_real, exp.max_real, 0.12, "max_real");
+        assertClose(an.least_damped_freq_hz, exp.least_damped_freq_hz, 0.12, "f_dom_hz");
+        assertClose(an.least_damped_zeta, exp.least_damped_zeta, 0.015, "zeta");
+        // For near-180deg unstable wrap edge in droop_dvc low-damping, allow larger PM tolerance
+        const pmTol = (tc.arch === "gfm_droop" && exp.status === "UNSTABLE") ? 5.0 : 0.8;
+        assertClose(an.phase_margin_deg, exp.phase_margin_deg, pmTol, "phase_margin_deg");
+        const top = an.dominant_participation[0];
+        assert(top && Number.isFinite(top.factor), "participation factor finite");
+        assertClose(top.factor, exp.top_factor, 0.035, "top_participation_factor");
+        // If top 2 states are symmetric conjugate pair (~48% each), accept either of top 2
+        const top2 = an.dominant_participation.slice(0, 2).map((x) => x.state);
+        assert(
+          top2.includes(exp.top_state),
+          `top state mismatch: expected ${exp.top_state} in [${top2.join(", ")}]`
+        );
+      });
+    }
+
+    // 2. Time-Domain LVRT Ride-Through + Runtime Warning-Banner Trigger Flags (VSG & Droop)
+    for (const variant of ["vsg_va", "droop_dvc"]) {
+      run(`time_domain:lvrt_${variant}`, () => {
+        const pr = P.PRESETS.lvrt_fault;
+        const sim = new P.TwinLabSimulator(
+          Object.assign(P.defaultGrid(), pr.grid),
+          Object.assign(P.defaultGFL(), pr.gfl),
+          Object.assign(P.defaultGFM(), pr.gfm, { variant })
+        );
+        sim.stepDuration(0.10);
+        sim.injectEvent({ kind: "sag", duration: 0.25, v_sag: 0.20, t_start: sim.t + 0.02 });
+
+        let sawGflLvrt = false;
+        let sawGfmVi = false;
+        let maxFaultIGfm = 0.0;
+        for (let k = 0; k < 45; k++) {
+          sim.stepDuration(0.04); // total 1.8 s
+          if (sim.latestGFL.lvrt_active) sawGflLvrt = true;
+          if (sim.latestGFM.vi_active || sim.latestGFM.i_sat) sawGfmVi = true;
+          // Sustained fault window: t in [0.16, 0.35]
+          if (sim.t >= 0.16 && sim.t <= 0.35) {
+            maxFaultIGfm = Math.max(maxFaultIGfm, sim.latestGFM.i_g_mag);
+          }
+        }
+        assert(!sim.gflDiverged && !sim.gfmDiverged, "Neither inverter should diverge during LVRT");
+        assert(sawGflLvrt, "GFL LVRT warning trigger flag must activate during 0.2pu sag");
+        assert(sawGfmVi, `GFM (${variant}) VI/current-limit warning trigger flag must activate during 0.2pu sag`);
+        assert(maxFaultIGfm < 1.32, `GFM (${variant}) sustained fault current must stay < 1.32 pu (got ${maxFaultIGfm.toFixed(3)})`);
+        assertClose(sim.latestGFM.p_pcc, pr.gfm.p_ref, 0.12, `GFM (${variant}) post-fault P recovery`);
+      });
+    }
+
+    // 3. Frequency Drop Synthetic Inertia Support
+    run("time_domain:freq_drop_synthetic_inertia", () => {
+      const pr = P.PRESETS.freq_inertia;
+      const sim = new P.TwinLabSimulator(
+        Object.assign(P.defaultGrid(), pr.grid),
+        Object.assign(P.defaultGFL(), pr.gfl),
+        Object.assign(P.defaultGFM(), pr.gfm)
+      );
+      sim.stepDuration(0.10);
+      sim.injectEvent({ kind: "freq_drop", df_hz: -0.5, rocof_hz_s: -1.5, t_start: sim.t + 0.02 });
+      sim.stepDuration(1.0);
+      const peakGfm = Math.max(...sim.history.p_gfm.filter(Number.isFinite));
+      const peakGfl = Math.max(...sim.history.p_gfl.filter(Number.isFinite));
+      assert(peakGfm > pr.gfm.p_ref + 0.15, `GFM peak P (${peakGfm.toFixed(3)}) should exceed P_ref + 0.15`);
+      assert(peakGfm > peakGfl + 0.10, `GFM peak P should exceed GFL peak P (${peakGfl.toFixed(3)}) by >0.10 pu`);
+    });
+
+    // 4. 2D Stability Phase Map Heatmap (GFL & GFM)
+    run("stability_heatmap:gfl_and_gfm", () => {
+      const g = P.defaultGrid();
+      const l = P.defaultGFL();
+      const m = P.defaultGFM();
+      const hmGfl = P.computeStabilityHeatmap("gfl_scr_pll", g, l, m);
+      let hasStab = false, hasUnst = false;
+      for (let i = 0; i < hmGfl.vals.length; i++) {
+        assert(Number.isFinite(hmGfl.vals[i]), "GFL heatmap entry must be finite");
+        if (hmGfl.vals[i] < -1.0) hasStab = true;
+        if (hmGfl.vals[i] > 1.0) hasUnst = true;
+      }
+      assert(hasStab && hasUnst, "GFL SCR x f_PLL heatmap must span both STABLE and UNSTABLE regimes");
+
+      const hmGfm = P.computeStabilityHeatmap("gfm_map", Object.assign({}, g, { scr: 8.0 }), l, Object.assign({}, m, { x_v: 0.06 }));
+      let gfmStab = false, gfmUnst = false;
+      for (let i = 0; i < hmGfm.vals.length; i++) {
+        assert(Number.isFinite(hmGfm.vals[i]), "GFM heatmap entry must be finite");
+        if (hmGfm.vals[i] < -0.5) gfmStab = true;
+        if (hmGfm.vals[i] > 0.05) gfmUnst = true;
+      }
+      assert(gfmStab && gfmUnst, "GFM J x D heatmap on stiff grid must span both STABLE and UNSTABLE regimes");
+    });
+
+    // 5. Case JSON Export/Import Roundtrip
+    run("case_json:export_import_roundtrip", () => {
+      const sim = new P.TwinLabSimulator(
+        { scr: 1.65, xr_ratio: 6.0 },
+        { p_ref: 0.75, f_pll: 28.0 },
+        { variant: "droop_dvc", p_ref: 0.75, d_virt: 18.0 }
+      );
+      sim.injectEvent({ kind: "phase_jump", phase_deg: -35.0 });
+      const exported = sim.exportCaseJSON({ preset: "custom_test", viewMode: "gfm" });
+      assert(exported.schema === "weak-grid-lab/case/v1", "Schema version check");
+
+      const sim2 = new P.TwinLabSimulator();
+      const meta = sim2.importCaseJSON(JSON.parse(JSON.stringify(exported)));
+      assertClose(sim2.grid.scr, 1.65, 1e-9, "imported SCR");
+      assertClose(sim2.gfl.f_pll, 28.0, 1e-9, "imported f_pll");
+      assert(sim2.gfm.variant === "droop_dvc", "imported GFM variant");
+      assert(meta.viewMode === "gfm", "imported viewMode");
+      assert(meta.event && meta.event.kind === "phase_jump", "imported event kind");
+    });
+
+    const passed = results.filter((r) => r.ok).length;
+    const failed = results.length - passed;
+    return { total: results.length, passed, failed, results };
+  }
+
+  if (isNode) {
+    const summary = runAllWebTests();
+    for (const r of summary.results) {
+      if (r.ok) {
+        console.log(`  PASS  ${r.name} (${r.ms} ms)`);
+      } else {
+        console.error(`  FAIL  ${r.name} (${r.ms} ms): ${r.error}`);
+      }
+    }
+    console.log(`\nWeb JS Test Summary: ${summary.passed}/${summary.total} passed, ${summary.failed} failed.`);
+    process.exit(summary.failed > 0 ? 1 : 0);
+  } else {
+    global.runAllWebTests = runAllWebTests;
+  }
+})(typeof window !== "undefined" ? window : globalThis);

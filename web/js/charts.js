@@ -1,0 +1,1277 @@
+/**
+ * High-DPI HTML5 Canvas 2D Precision Scientific Instruments for Weak Grid & GFM/VSG Lab:
+ * 1. Multi-Channel Digital Oscilloscope (dq RMS/Power/Freq + 3-phase instantaneous abc EMT)
+ * 2. Power-Angle Phase Portrait (delta vs df) & P-delta Static/Transient Curve
+ * 3. Synchronous-Frame Real-Time Phasor Diagram
+ * 4. Impedance Stability Analyzer (Generalized Nyquist / Impedance Bode / s-Plane Eigenvalues)
+ */
+
+(function (global) {
+  "use strict";
+
+  const COLORS = {
+    bg: "#0a0f17",
+    bgPanel: "#0d1420",
+    grid: "rgba(148, 163, 184, 0.11)",
+    gridMajor: "rgba(148, 163, 184, 0.22)",
+    axis: "rgba(148, 163, 184, 0.45)",
+    text: "#cbd5e1",
+    textDim: "#64748b",
+    gfm: "#38bdf8",       // Cyan-blue for Grid-Forming / VSG
+    gfmSoft: "rgba(56, 189, 248, 0.45)",
+    gfl: "#fb923c",       // Amber-orange for Grid-Following
+    gflSoft: "rgba(251, 146, 60, 0.45)",
+    gridRef: "#34d399",   // Emerald for Grid reference
+    danger: "#f43f5e",    // Crimson for instability / fault / limits
+    dangerFill: "rgba(244, 63, 94, 0.11)",
+    warn: "#facc15",
+    phaseA: "#f87171",
+    phaseB: "#34d399",
+    phaseC: "#60a5fa",
+  };
+
+  function prepCanvas(canvas) {
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(120, Math.floor(rect.width));
+    const h = Math.max(100, Math.floor(rect.height));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+    }
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = COLORS.bg;
+    ctx.fillRect(0, 0, w, h);
+    return { ctx, w, h };
+  }
+
+  function niceRange(arrs, minSpan, padFrac, clampMin, clampMax) {
+    let lo = Infinity, hi = -Infinity;
+    for (const a of arrs) {
+      if (!a) continue;
+      for (let i = 0; i < a.length; i++) {
+        const v = a[i];
+        if (Number.isFinite(v)) {
+          if (v < lo) lo = v;
+          if (v > hi) hi = v;
+        }
+      }
+    }
+    if (!Number.isFinite(lo)) return [-1, 1];
+    let span = hi - lo;
+    if (span < minSpan) {
+      const mid = 0.5 * (lo + hi);
+      lo = mid - 0.5 * minSpan;
+      hi = mid + 0.5 * minSpan;
+      span = minSpan;
+    }
+    lo -= span * padFrac;
+    hi += span * padFrac;
+    if (clampMin != null) lo = Math.max(clampMin, lo);
+    if (clampMax != null) hi = Math.min(clampMax, hi);
+    return [lo, hi];
+  }
+
+  function drawLineSeries(ctx, xs, ys, x0, y0, pw, ph, xMin, xMax, yMin, yMax, color, width, dash) {
+    if (!xs || xs.length < 2) return;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x0, y0, pw, ph);
+    ctx.clip();
+
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width || 1.8;
+    if (dash) ctx.setLineDash(dash);
+
+    ctx.beginPath();
+    let started = false;
+    const xSpan = Math.max(xMax - xMin, 1e-9);
+    const ySpan = Math.max(yMax - yMin, 1e-9);
+    for (let i = 0; i < xs.length; i++) {
+      const xv = xs[i];
+      const yv = ys[i];
+      if (!Number.isFinite(yv) || xv < xMin - 0.05) {
+        started = false;
+        continue;
+      }
+      const px = x0 + ((xv - xMin) / xSpan) * pw;
+      const py = y0 + (1.0 - (yv - yMin) / ySpan) * ph;
+      if (!started) {
+        ctx.moveTo(px, py);
+        started = true;
+      } else {
+        ctx.lineTo(px, py);
+      }
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // -------------------------------------------------------------------------
+  // 1. Real-Time Multi-Channel Oscilloscope
+  // -------------------------------------------------------------------------
+  function drawOscilloscope(canvas, sim, viewMode, scopeMode, lang) {
+    const { ctx, w, h } = prepCanvas(canvas);
+    const hist = sim.history;
+    const n = hist.t.length;
+    if (n < 2) return;
+
+    const showGFL = viewMode !== "gfm";
+    const showGFM = viewMode !== "gfl";
+
+    const padL = 54, padR = 16, padT = 10, padB = 22;
+    const pw = w - padL - padR;
+
+    if (scopeMode === "abc") {
+      // Zoomed 3-phase instantaneous waveforms over last 0.16 s (8 cycles at 50 Hz)
+      const tMax = hist.t[n - 1];
+      const tMin = Math.max(hist.t[0], tMax - 0.16);
+      const tracks = [
+        {
+          title: lang === "zh"
+            ? (viewMode === "gfl" ? "GFL 三相并网点电压 v_abc (pu)" : "GFM/VSG 三相并网点电压 v_abc (pu)")
+            : (viewMode === "gfl" ? "GFL 3-Phase PCC Voltage v_abc (pu)" : "GFM/VSG 3-Phase PCC Voltage v_abc (pu)"),
+          series: viewMode === "gfl"
+            ? [
+                { y: hist.va_gfl, c: COLORS.phaseA, label: "Va" },
+                { y: hist.vb_gfl, c: COLORS.phaseB, label: "Vb" },
+                { y: hist.vc_gfl, c: COLORS.phaseC, label: "Vc" },
+              ]
+            : [
+                { y: hist.va_gfm, c: COLORS.phaseA, label: "Va" },
+                { y: hist.vb_gfm, c: COLORS.phaseB, label: "Vb" },
+                { y: hist.vc_gfm, c: COLORS.phaseC, label: "Vc" },
+              ],
+          range: [-1.45, 1.45],
+        },
+        {
+          title: lang === "zh"
+            ? (viewMode === "gfl" ? "GFL 三相入网电流 i_abc (pu)" : "GFM/VSG 三相入网电流 i_abc (pu)")
+            : (viewMode === "gfl" ? "GFL 3-Phase Grid Current i_abc (pu)" : "GFM/VSG 3-Phase Grid Current i_abc (pu)"),
+          series: viewMode === "gfl"
+            ? [
+                { y: hist.ia_gfl, c: COLORS.phaseA, label: "Ia" },
+                { y: hist.ib_gfl, c: COLORS.phaseB, label: "Ib" },
+                { y: hist.ic_gfl, c: COLORS.phaseC, label: "Ic" },
+              ]
+            : [
+                { y: hist.ia_gfm, c: COLORS.phaseA, label: "Ia" },
+                { y: hist.ib_gfm, c: COLORS.phaseB, label: "Ib" },
+                { y: hist.ic_gfm, c: COLORS.phaseC, label: "Ic" },
+              ],
+          range: [-1.6, 1.6],
+        },
+      ];
+      const gap = 14;
+      const th = (h - padT - padB - gap) / 2;
+      tracks.forEach((tr, idx) => {
+        const y0 = padT + idx * (th + gap);
+        _drawScopeTrack(ctx, hist.t, tr, padL, y0, pw, th, tMin, tMax, sim.eventMarkers, idx === 1);
+      });
+      return;
+    }
+
+    // Standard dq 3-channel oscilloscope (last 3.5 s)
+    const tMax = hist.t[n - 1];
+    const tMin = Math.max(0.0, tMax - 3.5);
+    const fNom = sim.grid.f_nom;
+
+    const fArrs = [hist.f_grid];
+    if (showGFL) fArrs.push(hist.f_gfl);
+    if (showGFM) fArrs.push(hist.f_gfm);
+    const fRange = niceRange(fArrs, 0.8, 0.15, fNom - 8.0, fNom + 8.0);
+
+    const pArrs = [];
+    if (showGFL) pArrs.push(hist.p_gfl, hist.q_gfl);
+    if (showGFM) pArrs.push(hist.p_gfm, hist.q_gfm);
+    const pRange = niceRange(pArrs, 0.8, 0.14, -1.6, 2.2);
+
+    const vArrs = [];
+    if (showGFL) vArrs.push(hist.vp_gfl, hist.ig_gfl);
+    if (showGFM) vArrs.push(hist.vp_gfm, hist.ig_gfm);
+    const vRange = niceRange(vArrs, 0.7, 0.14, 0.0, 2.5);
+
+    const tracks = [
+      {
+        title: lang === "zh" ? "CH1  频率动态 f (Hz)" : "CH1  Frequency f (Hz)",
+        range: fRange,
+        series: [
+          { y: hist.f_grid, c: COLORS.gridRef, label: "f_grid", w: 1.2, dash: [4, 4] },
+          ...(showGFL ? [{ y: hist.f_gfl, c: COLORS.gfl, label: "GFL (PLL)", w: 1.8 }] : []),
+          ...(showGFM ? [{ y: hist.f_gfm, c: COLORS.gfm, label: "GFM (VSG)", w: 2.0 }] : []),
+        ],
+      },
+      {
+        title: lang === "zh" ? "CH2  有功功率 P (实线) / 无功功率 Q (虚线) (pu)" : "CH2  Active P (solid) / Reactive Q (dashed) (pu)",
+        range: pRange,
+        series: [
+          ...(showGFL ? [{ y: hist.q_gfl, c: COLORS.gflSoft, label: "Q_gfl", w: 1.3, dash: [4, 3] }] : []),
+          ...(showGFM ? [{ y: hist.q_gfm, c: COLORS.gfmSoft, label: "Q_gfm", w: 1.3, dash: [4, 3] }] : []),
+          ...(showGFL ? [{ y: hist.p_gfl, c: COLORS.gfl, label: "P_gfl", w: 1.8 }] : []),
+          ...(showGFM ? [{ y: hist.p_gfm, c: COLORS.gfm, label: "P_gfm", w: 2.0 }] : []),
+        ],
+      },
+      {
+        title: lang === "zh" ? "CH3  并网点电压 V_pcc (实线) / 电流 I_g (虚线) (pu)" : "CH3  PCC Voltage V_pcc (solid) / Current I_g (dashed) (pu)",
+        range: vRange,
+        refLine: { y: sim.gfm.i_max, label: "I_max", color: "rgba(244,63,94,0.55)" },
+        series: [
+          ...(showGFL ? [{ y: hist.ig_gfl, c: COLORS.gflSoft, label: "I_gfl", w: 1.3, dash: [4, 3] }] : []),
+          ...(showGFM ? [{ y: hist.ig_gfm, c: COLORS.gfmSoft, label: "I_gfm", w: 1.3, dash: [4, 3] }] : []),
+          ...(showGFL ? [{ y: hist.vp_gfl, c: COLORS.gfl, label: "V_gfl", w: 1.8 }] : []),
+          ...(showGFM ? [{ y: hist.vp_gfm, c: COLORS.gfm, label: "V_gfm", w: 2.0 }] : []),
+        ],
+      },
+    ];
+
+    const gap = 10;
+    const th = (h - padT - padB - 2 * gap) / 3;
+    tracks.forEach((tr, idx) => {
+      const y0 = padT + idx * (th + gap);
+      _drawScopeTrack(ctx, hist.t, tr, padL, y0, pw, th, tMin, tMax, sim.eventMarkers, idx === 2);
+    });
+  }
+
+  function _drawScopeTrack(ctx, ts, tr, x0, y0, pw, ph, tMin, tMax, markers, showTimeAxis) {
+    const [yMin, yMax] = tr.range;
+    // Panel background
+    ctx.fillStyle = COLORS.bgPanel;
+    ctx.fillRect(x0, y0, pw, ph);
+    ctx.strokeStyle = COLORS.gridMajor;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x0, y0, pw, ph);
+
+    // Horizontal grid + y ticks
+    ctx.font = "10px 'JetBrains Mono', Consolas, monospace";
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    const nYTicks = 3;
+    for (let i = 0; i <= nYTicks; i++) {
+      const frac = i / nYTicks;
+      const py = y0 + (1 - frac) * ph;
+      const val = yMin + frac * (yMax - yMin);
+      ctx.strokeStyle = COLORS.grid;
+      ctx.beginPath();
+      ctx.moveTo(x0, py);
+      ctx.lineTo(x0 + pw, py);
+      ctx.stroke();
+
+      ctx.fillStyle = COLORS.textDim;
+      ctx.fillText(val.toFixed(Math.abs(yMax - yMin) < 2 ? 2 : 1), x0 - 6, py);
+    }
+
+    // Vertical time grid
+    const nXTicks = 7;
+    for (let i = 0; i <= nXTicks; i++) {
+      const frac = i / nXTicks;
+      const px = x0 + frac * pw;
+      ctx.strokeStyle = COLORS.grid;
+      ctx.beginPath();
+      ctx.moveTo(px, y0);
+      ctx.lineTo(px, y0 + ph);
+      ctx.stroke();
+      if (showTimeAxis) {
+        const tv = tMin + frac * (tMax - tMin);
+        ctx.fillStyle = COLORS.textDim;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        ctx.fillText(tv.toFixed(2) + "s", px, y0 + ph + 4);
+      }
+    }
+
+    // Optional reference line (e.g. I_max)
+    if (tr.refLine && tr.refLine.y > yMin && tr.refLine.y < yMax) {
+      const py = y0 + (1 - (tr.refLine.y - yMin) / (yMax - yMin)) * ph;
+      ctx.save();
+      ctx.strokeStyle = tr.refLine.color;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(x0, py);
+      ctx.lineTo(x0 + pw, py);
+      ctx.stroke();
+      ctx.fillStyle = tr.refLine.color;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "bottom";
+      ctx.fillText(tr.refLine.label, x0 + 4, py - 2);
+      ctx.restore();
+    }
+
+    // Event markers
+    if (markers && markers.length) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(244, 63, 94, 0.55)";
+      ctx.setLineDash([3, 3]);
+      ctx.lineWidth = 1.2;
+      for (const mk of markers) {
+        if (mk.t >= tMin && mk.t <= tMax) {
+          const px = x0 + ((mk.t - tMin) / Math.max(tMax - tMin, 1e-6)) * pw;
+          ctx.beginPath();
+          ctx.moveTo(px, y0);
+          ctx.lineTo(px, y0 + ph);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
+    // Traces
+    for (const s of tr.series) {
+      drawLineSeries(ctx, ts, s.y, x0, y0, pw, ph, tMin, tMax, yMin, yMax, s.c, s.w || 1.6, s.dash);
+    }
+
+    // Title & mini legend
+    ctx.fillStyle = COLORS.text;
+    ctx.font = "600 10.5px system-ui, -apple-system, sans-serif";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.fillText(tr.title, x0 + 6, y0 + 4);
+
+    let lx = x0 + pw - 6;
+    ctx.font = "10px 'JetBrains Mono', Consolas, monospace";
+    ctx.textAlign = "right";
+    for (let i = tr.series.length - 1; i >= 0; i--) {
+      const s = tr.series[i];
+      ctx.fillStyle = s.c;
+      ctx.fillText(s.label, lx, y0 + 4);
+      lx -= ctx.measureText(s.label).width + 10;
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // 2. Power-Angle Phase Portrait (delta vs df) & P-delta Curve
+  // -------------------------------------------------------------------------
+  function drawPhasePortrait(canvas, sim, viewMode, portraitMode, lang) {
+    const { ctx, w, h } = prepCanvas(canvas);
+    const padL = 48, padR = 16, padT = 26, padB = 30;
+    const pw = w - padL - padR;
+    const ph = h - padT - padB;
+    const hist = sim.history;
+    const showGFL = viewMode !== "gfm";
+    const showGFM = viewMode !== "gfl";
+
+    ctx.fillStyle = COLORS.bgPanel;
+    ctx.fillRect(padL, padT, pw, ph);
+    ctx.strokeStyle = COLORS.gridMajor;
+    ctx.strokeRect(padL, padT, pw, ph);
+
+    if (portraitMode === "pdelta") {
+      // Theoretical P-delta curve for GFM/VSG: P(delta) = E * Vg / X_tot * sin(delta)
+      const gd = global.LabPhysics.gridDerived(sim.grid);
+      const xTot = Math.hypot(gd.r_g + sim.gfm.r_v, gd.x_g + sim.gfm.x_v);
+      const eEmf = sim.latestGFM ? (sim.latestGFM.e_emf || 1.0) : 1.0;
+      const pMax = (eEmf * sim.grid.v_g) / Math.max(xTot, 0.05);
+      const yMax = Math.max(1.5, pMax * 1.18);
+      const yMin = -0.35 * yMax;
+      const xMin = -30, xMax = 180;
+
+      const mapX = (deg) => padL + ((deg - xMin) / (xMax - xMin)) * pw;
+      const mapY = (p) => padT + (1.0 - (p - yMin) / (yMax - yMin)) * ph;
+
+      // Grid lines
+      ctx.font = "10px 'JetBrains Mono', Consolas, monospace";
+      for (const deg of [0, 45, 90, 135, 180]) {
+        const px = mapX(deg);
+        ctx.strokeStyle = deg === 90 ? "rgba(250, 204, 21, 0.3)" : COLORS.grid;
+        ctx.beginPath(); ctx.moveTo(px, padT); ctx.lineTo(px, padT + ph); ctx.stroke();
+        ctx.fillStyle = COLORS.textDim;
+        ctx.textAlign = "center"; ctx.textBaseline = "top";
+        ctx.fillText(deg + "°", px, padT + ph + 4);
+      }
+      for (let i = 0; i <= 4; i++) {
+        const pv = yMin + (i / 4) * (yMax - yMin);
+        const py = mapY(pv);
+        ctx.strokeStyle = COLORS.grid;
+        ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(padL + pw, py); ctx.stroke();
+        ctx.fillStyle = COLORS.textDim;
+        ctx.textAlign = "right"; ctx.textBaseline = "middle";
+        ctx.fillText(pv.toFixed(2), padL - 5, py);
+      }
+
+      // Shade unstable region delta > 90 deg
+      const x90 = mapX(90);
+      ctx.fillStyle = "rgba(244, 63, 94, 0.06)";
+      ctx.fillRect(x90, padT, padL + pw - x90, ph);
+
+      // Sine curve P(delta)
+      ctx.save();
+      ctx.beginPath(); ctx.rect(padL, padT, pw, ph); ctx.clip();
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.55)";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      for (let deg = xMin; deg <= xMax; deg += 2) {
+        const pv = pMax * Math.sin((deg * Math.PI) / 180.0);
+        const px = mapX(deg), py = mapY(pv);
+        if (deg === xMin) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+
+      // P_ref horizontal line
+      const pyRef = mapY(sim.gfm.p_ref);
+      ctx.strokeStyle = COLORS.gridRef;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(padL, pyRef); ctx.lineTo(padL + pw, pyRef); ctx.stroke();
+      ctx.setLineDash([]);
+
+      // SEP & UEP markers if P_ref < P_max
+      if (sim.gfm.p_ref <= pMax && sim.gfm.p_ref >= 0) {
+        const dSep = (Math.asin(sim.gfm.p_ref / pMax) * 180) / Math.PI;
+        const dUep = 180 - dSep;
+        ctx.fillStyle = COLORS.gridRef;
+        ctx.beginPath(); ctx.arc(mapX(dSep), pyRef, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillText("SEP", mapX(dSep) + 6, pyRef - 8);
+        ctx.fillStyle = COLORS.danger;
+        ctx.beginPath(); ctx.arc(mapX(dUep), pyRef, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillText("UEP", mapX(dUep) - 24, pyRef - 8);
+      }
+
+      // Live trajectory trails
+      const tail = Math.min(hist.t.length, 320);
+      const start = hist.t.length - tail;
+      const drawTrail = (dArr, pArr, col) => {
+        for (let i = start + 1; i < hist.t.length; i++) {
+          const d0 = dArr[i - 1], p0 = pArr[i - 1], d1 = dArr[i], p1 = pArr[i];
+          if (!Number.isFinite(d0) || !Number.isFinite(d1) || Math.abs(d1 - d0) > 90) continue;
+          const alpha = 0.12 + 0.88 * ((i - start) / tail);
+          ctx.strokeStyle = col;
+          ctx.globalAlpha = alpha;
+          ctx.lineWidth = 2.0;
+          ctx.beginPath();
+          ctx.moveTo(mapX(d0), mapY(p0));
+          ctx.lineTo(mapX(d1), mapY(p1));
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1.0;
+        const ld = dArr[hist.t.length - 1], lp = pArr[hist.t.length - 1];
+        if (Number.isFinite(ld) && Number.isFinite(lp)) {
+          ctx.fillStyle = col;
+          ctx.beginPath(); ctx.arc(mapX(ld), mapY(lp), 4.5, 0, Math.PI * 2); ctx.fill();
+        }
+      };
+      if (showGFL) drawTrail(hist.delta_gfl, hist.p_gfl, COLORS.gfl);
+      if (showGFM) drawTrail(hist.delta_gfm, hist.p_gfm, COLORS.gfm);
+      ctx.restore();
+
+      ctx.fillStyle = COLORS.text;
+      ctx.font = "600 11px system-ui, sans-serif";
+      ctx.textAlign = "left"; ctx.textBaseline = "top";
+      ctx.fillText(
+        (lang === "zh" ? "功角曲线 P-δ  (P_max=" : "Power-Angle P-δ  (P_max=") + pMax.toFixed(2) + " pu)",
+        padL, 6
+      );
+      return;
+    }
+
+    // Phase portrait: delta (deg) vs df (Hz)
+    const dArrs = [];
+    const dfArrs = [];
+    if (showGFL) { dArrs.push(hist.delta_gfl); dfArrs.push(hist.df_gfl); }
+    if (showGFM) { dArrs.push(hist.delta_gfm); dfArrs.push(hist.df_gfm); }
+    const [xMin, xMax] = niceRange(dArrs, 40, 0.18, -180, 180);
+    const [yMin, yMax] = niceRange(dfArrs, 1.0, 0.2, -10, 10);
+
+    const mapX = (v) => padL + ((v - xMin) / Math.max(xMax - xMin, 1e-6)) * pw;
+    const mapY = (v) => padT + (1.0 - (v - yMin) / Math.max(yMax - yMin, 1e-6)) * ph;
+
+    ctx.font = "10px 'JetBrains Mono', Consolas, monospace";
+    for (let i = 0; i <= 4; i++) {
+      const xv = xMin + (i / 4) * (xMax - xMin);
+      const px = mapX(xv);
+      ctx.strokeStyle = COLORS.grid;
+      ctx.beginPath(); ctx.moveTo(px, padT); ctx.lineTo(px, padT + ph); ctx.stroke();
+      ctx.fillStyle = COLORS.textDim;
+      ctx.textAlign = "center"; ctx.textBaseline = "top";
+      ctx.fillText(xv.toFixed(0) + "°", px, padT + ph + 4);
+    }
+    for (let i = 0; i <= 4; i++) {
+      const yv = yMin + (i / 4) * (yMax - yMin);
+      const py = mapY(yv);
+      ctx.strokeStyle = Math.abs(yv) < 0.05 ? COLORS.axis : COLORS.grid;
+      ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(padL + pw, py); ctx.stroke();
+      ctx.fillStyle = COLORS.textDim;
+      ctx.textAlign = "right"; ctx.textBaseline = "middle";
+      ctx.fillText(yv.toFixed(2), padL - 5, py);
+    }
+    // Zero df line
+    if (0 > yMin && 0 < yMax) {
+      const py0 = mapY(0);
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.moveTo(padL, py0); ctx.lineTo(padL + pw, py0); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    ctx.save();
+    ctx.beginPath(); ctx.rect(padL, padT, pw, ph); ctx.clip();
+    const tail = Math.min(hist.t.length, 450);
+    const start = hist.t.length - tail;
+    const drawPhaseTrail = (dArr, fArr, col) => {
+      for (let i = start + 1; i < hist.t.length; i++) {
+        const d0 = dArr[i - 1], f0 = fArr[i - 1], d1 = dArr[i], f1 = fArr[i];
+        if (!Number.isFinite(d0) || !Number.isFinite(d1) || Math.abs(d1 - d0) > 120) continue;
+        ctx.strokeStyle = col;
+        ctx.globalAlpha = 0.08 + 0.92 * ((i - start) / tail);
+        ctx.lineWidth = 1.9;
+        ctx.beginPath();
+        ctx.moveTo(mapX(d0), mapY(f0));
+        ctx.lineTo(mapX(d1), mapY(f1));
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1.0;
+      const ld = dArr[hist.t.length - 1], lf = fArr[hist.t.length - 1];
+      if (Number.isFinite(ld) && Number.isFinite(lf)) {
+        ctx.fillStyle = col;
+        ctx.beginPath(); ctx.arc(mapX(ld), mapY(lf), 4.5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.2; ctx.stroke();
+      }
+    };
+    if (showGFL) drawPhaseTrail(hist.delta_gfl, hist.df_gfl, COLORS.gfl);
+    if (showGFM) drawPhaseTrail(hist.delta_gfm, hist.df_gfm, COLORS.gfm);
+    ctx.restore();
+
+    ctx.fillStyle = COLORS.text;
+    ctx.font = "600 11px system-ui, sans-serif";
+    ctx.textAlign = "left"; ctx.textBaseline = "top";
+    ctx.fillText(lang === "zh" ? "功角-频差相轨迹  δ (°) vs Δf (Hz)" : "Phase Portrait  δ (deg) vs Δf (Hz)", padL, 6);
+  }
+
+  // -------------------------------------------------------------------------
+  // 3. Synchronous-Frame Real-Time Phasor Diagram
+  // -------------------------------------------------------------------------
+  function drawPhasorDiagram(canvas, sim, viewMode, lang) {
+    const { ctx, w, h } = prepCanvas(canvas);
+    const cx = w * 0.5;
+    const cy = h * 0.54;
+    const radius = Math.min(w * 0.41, h * 0.39);
+    const scale = radius / 1.45; // 1.45 pu fits outer ring
+
+    const showGFL = viewMode !== "gfm";
+    const showGFM = viewMode !== "gfl";
+
+    // Concentric rings
+    ctx.font = "9.5px 'JetBrains Mono', Consolas, monospace";
+    for (const rPu of [0.5, 1.0, 1.4]) {
+      ctx.strokeStyle = rPu === 1.0 ? COLORS.gridMajor : COLORS.grid;
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(cx, cy, rPu * scale, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = COLORS.textDim;
+      ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+      ctx.fillText(rPu.toFixed(1), cx + 3, cy - rPu * scale - 2);
+    }
+
+    // I_max hardware current limit ring & LVRT 0.9 pu ring
+    ctx.save();
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = "rgba(244, 63, 94, 0.5)";
+    ctx.beginPath(); ctx.arc(cx, cy, sim.gfm.i_max * scale, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = "rgba(250, 204, 21, 0.35)";
+    ctx.beginPath(); ctx.arc(cx, cy, 0.9 * scale, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+
+    // D-Q axes
+    ctx.strokeStyle = COLORS.axis;
+    ctx.beginPath();
+    ctx.moveTo(cx - radius, cy); ctx.lineTo(cx + radius, cy);
+    ctx.moveTo(cx, cy - radius); ctx.lineTo(cx, cy + radius);
+    ctx.stroke();
+    ctx.fillStyle = COLORS.textDim;
+    ctx.textAlign = "right"; ctx.textBaseline = "bottom";
+    ctx.fillText("+D", cx + radius - 2, cy - 3);
+    ctx.textAlign = "left"; ctx.textBaseline = "top";
+    ctx.fillText("+Q", cx + 4, cy - radius + 2);
+
+    const drawArrow = (dx, dy, color, label, width, dash) => {
+      if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
+      const mag = Math.hypot(dx, dy);
+      const clampedMag = Math.min(mag, 1.48);
+      const s = mag > 1e-6 ? clampedMag / mag : 0;
+      const x2 = cx + dx * s * scale;
+      const y2 = cy - dy * s * scale;
+
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = width || 2.0;
+      if (dash) ctx.setLineDash(dash);
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(x2, y2); ctx.stroke();
+      ctx.setLineDash([]);
+
+      const ang = Math.atan2(y2 - cy, x2 - cx);
+      const head = 7;
+      ctx.beginPath();
+      ctx.moveTo(x2, y2);
+      ctx.lineTo(x2 - head * Math.cos(ang - 0.38), y2 - head * Math.sin(ang - 0.38));
+      ctx.lineTo(x2 - head * Math.cos(ang + 0.38), y2 - head * Math.sin(ang + 0.38));
+      ctx.closePath();
+      ctx.fill();
+
+      if (label && mag > 0.08) {
+        ctx.font = "600 10px 'JetBrains Mono', Consolas, monospace";
+        ctx.textAlign = x2 >= cx ? "left" : "right";
+        ctx.textBaseline = y2 <= cy ? "bottom" : "top";
+        ctx.fillText(label, x2 + (x2 >= cx ? 5 : -5), y2 + (y2 <= cy ? -3 : 3));
+      }
+      ctx.restore();
+    };
+
+    const M = sim.latestGFM;
+    const L = sim.latestGFL;
+    // Rotate view relative to grid voltage angle theta_g so V_g always sits cleanly on +D axis!
+    const thG = M ? (M.theta_g || 0) : 0;
+    const rot = (xD, xQ) => {
+      const c = Math.cos(thG), s = Math.sin(thG);
+      return [xD * c + xQ * s, -xD * s + xQ * c];
+    };
+
+    if (M) {
+      const vg = rot(M.v_gD, M.v_gQ);
+      drawArrow(vg[0], vg[1], COLORS.gridRef, "Vg", 2.0);
+    }
+    if (showGFM && M && !sim.gfmDiverged) {
+      const ev = rot(M.e_D, M.e_Q);
+      const vp = rot(M.v_pD, M.v_pQ);
+      const ig = rot(M.i_gD, M.i_gQ);
+      drawArrow(ev[0], ev[1], COLORS.gfm, "E_vsg", 2.4);
+      drawArrow(vp[0], vp[1], "rgba(56, 189, 248, 0.72)", "", 1.7);
+      drawArrow(ig[0], ig[1], COLORS.gfm, "", 1.5, [4, 3]);
+    }
+    if (showGFL && L && !sim.gflDiverged) {
+      const vp = rot(L.v_pD, L.v_pQ);
+      const ig = rot(L.i_gD, L.i_gQ);
+      drawArrow(vp[0], vp[1], COLORS.gfl, "", 2.0);
+      drawArrow(ig[0], ig[1], COLORS.gfl, "", 1.5, [4, 3]);
+    }
+
+    // Clean non-overlapping vector legend (top-left of canvas)
+    const legendItems = [
+      { c: COLORS.gridRef, txt: "── Vg (Grid)" },
+      ...(showGFM ? [
+        { c: COLORS.gfm, txt: "── E_vsg / Vp" },
+        { c: COLORS.gfmSoft, txt: "╌╌ I_gfm" },
+      ] : []),
+      ...(showGFL ? [
+        { c: COLORS.gfl, txt: "── Vp_gfl" },
+        { c: COLORS.gflSoft, txt: "╌╌ I_gfl" },
+      ] : []),
+    ];
+    ctx.font = "10px 'JetBrains Mono', Consolas, monospace";
+    ctx.textAlign = "left"; ctx.textBaseline = "top";
+    legendItems.forEach((it, idx) => {
+      ctx.fillStyle = it.c;
+      ctx.fillText(it.txt, 10, 26 + idx * 14);
+    });
+
+    ctx.fillStyle = COLORS.text;
+    ctx.font = "600 11px system-ui, sans-serif";
+    ctx.textAlign = "left"; ctx.textBaseline = "top";
+    ctx.fillText(lang === "zh" ? "同步旋转相量图 (相对 Vg 坐标系)" : "Synchronous Phasor Diagram (Vg-aligned)", 10, 6);
+  }
+
+  // -------------------------------------------------------------------------
+  // 4. Impedance Stability Analyzer: Nyquist / Bode / s-Plane + Participation / Heatmap
+  // -------------------------------------------------------------------------
+  function drawStabilityAnalyzer(canvas, anGFL, anGFM, viewMode, tabMode, lang, extras) {
+    const { ctx, w, h } = prepCanvas(canvas);
+    const showGFL = viewMode !== "gfm";
+    const showGFM = viewMode !== "gfl";
+    const opts = extras || {};
+
+    if (tabMode === "bode") {
+      _drawImpedanceBode(ctx, w, h, anGFL, anGFM, showGFL, showGFM, lang);
+    } else if (tabMode === "poles") {
+      _drawEigenvaluePlane(ctx, w, h, anGFL, anGFM, showGFL, showGFM, lang);
+    } else if (tabMode === "heatmap") {
+      _drawStabilityHeatmap(canvas, ctx, w, h, opts.heatmap, opts.sim, opts.hoverPt, lang);
+    } else {
+      _drawGeneralizedNyquist(ctx, w, h, anGFL, anGFM, showGFL, showGFM, lang);
+    }
+  }
+
+  function _drawGeneralizedNyquist(ctx, w, h, anGFL, anGFM, showGFL, showGFM, lang) {
+    const padL = 46, padR = 16, padT = 26, padB = 26;
+    const pw = w - padL - padR;
+    const ph = h - padT - padB;
+
+    // Equal aspect ratio centered around (-0.6, 0) covering [-2.2, 1.4]
+    const spanRe = 3.6;
+    const spanIm = spanRe * (ph / Math.max(pw, 1));
+    const reCenter = -0.55;
+    const reMin = reCenter - 0.5 * spanRe;
+    const reMax = reCenter + 0.5 * spanRe;
+    const imMin = -0.5 * spanIm;
+    const imMax = 0.5 * spanIm;
+
+    const mapX = (r) => padL + ((r - reMin) / (reMax - reMin)) * pw;
+    const mapY = (im) => padT + (1.0 - (im - imMin) / (imMax - imMin)) * ph;
+
+    ctx.fillStyle = COLORS.bgPanel;
+    ctx.fillRect(padL, padT, pw, ph);
+    ctx.strokeStyle = COLORS.gridMajor;
+    ctx.strokeRect(padL, padT, pw, ph);
+
+    ctx.font = "10px 'JetBrains Mono', Consolas, monospace";
+    for (let r = -2.0; r <= 1.5; r += 0.5) {
+      const px = mapX(r);
+      if (px < padL || px > padL + pw) continue;
+      ctx.strokeStyle = Math.abs(r) < 1e-6 ? COLORS.axis : COLORS.grid;
+      ctx.beginPath(); ctx.moveTo(px, padT); ctx.lineTo(px, padT + ph); ctx.stroke();
+      ctx.fillStyle = COLORS.textDim;
+      ctx.textAlign = "center"; ctx.textBaseline = "top";
+      ctx.fillText(r.toFixed(1), px, padT + ph + 4);
+    }
+    const imStep = spanIm > 3 ? 1.0 : 0.5;
+    for (let im = -3.0; im <= 3.0; im += imStep) {
+      const py = mapY(im);
+      if (py < padT || py > padT + ph) continue;
+      ctx.strokeStyle = Math.abs(im) < 1e-6 ? COLORS.axis : COLORS.grid;
+      ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(padL + pw, py); ctx.stroke();
+      ctx.fillStyle = COLORS.textDim;
+      ctx.textAlign = "right"; ctx.textBaseline = "middle";
+      ctx.fillText(im.toFixed(1) + "j", padL - 5, py);
+    }
+
+    ctx.save();
+    ctx.beginPath(); ctx.rect(padL, padT, pw, ph); ctx.clip();
+
+    // Unit circle |lambda| = 1
+    const rPx = (1.0 / (reMax - reMin)) * pw;
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.28)";
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.arc(mapX(0), mapY(0), rPx, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Critical point (-1, j0)
+    const cx1 = mapX(-1.0), cy0 = mapY(0.0);
+    const anyUnstable = (showGFL && anGFL && anGFL.status === "UNSTABLE") ||
+                        (showGFM && anGFM && anGFM.status === "UNSTABLE");
+    if (anyUnstable) {
+      ctx.fillStyle = "rgba(244, 63, 94, 0.18)";
+      ctx.beginPath(); ctx.arc(cx1, cy0, 14, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.strokeStyle = COLORS.danger;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(cx1 - 6, cy0 - 6); ctx.lineTo(cx1 + 6, cy0 + 6);
+    ctx.moveTo(cx1 + 6, cy0 - 6); ctx.lineTo(cx1 - 6, cy0 + 6);
+    ctx.stroke();
+    ctx.fillStyle = COLORS.danger;
+    ctx.font = "600 10px 'JetBrains Mono', Consolas, monospace";
+    ctx.textAlign = "right"; ctx.textBaseline = "top";
+    ctx.fillText("(-1, j0)", cx1 - 6, cy0 + 6);
+
+    // Draw characteristic loci + conjugate mirror (negative frequencies -w)
+    const drawBranch = (pts, color, width, dash) => {
+      if (!pts || pts.length < 2) return;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.setLineDash(dash || []);
+      // Positive frequencies
+      ctx.beginPath();
+      let started = false;
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
+        if (!Number.isFinite(p.re) || !Number.isFinite(p.im) || Math.hypot(p.re, p.im) > 25) {
+          started = false; continue;
+        }
+        const px = mapX(p.re), py = mapY(p.im);
+        if (!started) { ctx.moveTo(px, py); started = true; } else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      // Mirror negative frequencies faintly
+      ctx.save();
+      ctx.globalAlpha = 0.28;
+      ctx.beginPath();
+      started = false;
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
+        if (!Number.isFinite(p.re) || !Number.isFinite(p.im) || Math.hypot(p.re, p.im) > 25) {
+          started = false; continue;
+        }
+        const px = mapX(p.re), py = mapY(-p.im);
+        if (!started) { ctx.moveTo(px, py); started = true; } else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.restore();
+      ctx.setLineDash([]);
+    };
+
+    if (showGFL && anGFL) {
+      drawBranch(anGFL.lam1, COLORS.gfl, 2.0);
+      drawBranch(anGFL.lam2, COLORS.gflSoft, 1.4, [4, 3]);
+    }
+    if (showGFM && anGFM) {
+      drawBranch(anGFM.lam1, COLORS.gfm, 2.2);
+      drawBranch(anGFM.lam2, COLORS.gfmSoft, 1.4, [4, 3]);
+    }
+    ctx.restore();
+
+    ctx.fillStyle = COLORS.text;
+    ctx.font = "600 11px system-ui, sans-serif";
+    ctx.textAlign = "left"; ctx.textBaseline = "top";
+    ctx.fillText(
+      lang === "zh"
+        ? "广义阻抗奈奎斯特判据 GNC (GFL: Zg·Y_gfl | GFM: Yg·Z_gfm)"
+        : "Generalized Nyquist Criterion (GFL: Zg·Ygfl | GFM: Yg·Zgfm)",
+      padL, 6
+    );
+  }
+
+  function _drawImpedanceBode(ctx, w, h, anGFL, anGFM, showGFL, showGFM, lang) {
+    const padL = 48, padR = 16, padT = 24, padB = 24;
+    const pw = w - padL - padR;
+    const gap = 10;
+    const ph = (h - padT - padB - gap) / 2;
+    const ref = anGFM || anGFL;
+    if (!ref) return;
+    const freqs = ref.freqs_hz;
+    const logMin = Math.log10(freqs[0]);
+    const logMax = Math.log10(freqs[freqs.length - 1]);
+    const mapX = (f) => padL + ((Math.log10(f) - logMin) / (logMax - logMin)) * pw;
+
+    // Top: Magnitude (dB) [-35, +35]
+    const y0Mag = padT;
+    const magMin = -32, magMax = 32;
+    const mapYMag = (db) => y0Mag + (1.0 - (db - magMin) / (magMax - magMin)) * ph;
+
+    // Bottom: Phase (deg) [-180, +180]
+    const y0Ph = padT + ph + gap;
+    const mapYPh = (deg) => y0Ph + (1.0 - (deg + 180) / 360) * ph;
+
+    // Panels & grids
+    for (const y0 of [y0Mag, y0Ph]) {
+      ctx.fillStyle = COLORS.bgPanel;
+      ctx.fillRect(padL, y0, pw, ph);
+      ctx.strokeStyle = COLORS.gridMajor;
+      ctx.strokeRect(padL, y0, pw, ph);
+    }
+
+    // Shade negative-damping (non-passive) phase regions |angle| > 90 deg
+    ctx.fillStyle = COLORS.dangerFill;
+    ctx.fillRect(padL, y0Ph, pw, mapYPh(90) - y0Ph);
+    ctx.fillRect(padL, mapYPh(-90), pw, y0Ph + ph - mapYPh(-90));
+
+    // Vertical log frequency ticks
+    ctx.font = "10px 'JetBrains Mono', Consolas, monospace";
+    for (const f of [1, 2, 5, 10, 20, 50, 100, 200, 400]) {
+      const px = mapX(f);
+      if (px < padL || px > padL + pw) continue;
+      ctx.strokeStyle = (f === 10 || f === 50 || f === 100) ? COLORS.gridMajor : COLORS.grid;
+      ctx.beginPath(); ctx.moveTo(px, y0Mag); ctx.lineTo(px, y0Mag + ph); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(px, y0Ph); ctx.lineTo(px, y0Ph + ph); ctx.stroke();
+      ctx.fillStyle = COLORS.textDim;
+      ctx.textAlign = "center"; ctx.textBaseline = "top";
+      ctx.fillText(f >= 100 ? String(f) : f + "Hz", px, y0Ph + ph + 4);
+    }
+
+    // Horizontal ticks
+    for (const db of [-20, 0, 20]) {
+      const py = mapYMag(db);
+      ctx.strokeStyle = db === 0 ? COLORS.axis : COLORS.grid;
+      ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(padL + pw, py); ctx.stroke();
+      ctx.fillStyle = COLORS.textDim; ctx.textAlign = "right"; ctx.textBaseline = "middle";
+      ctx.fillText(db + "dB", padL - 5, py);
+    }
+    for (const deg of [-180, -90, 0, 90, 180]) {
+      const py = mapYPh(deg);
+      ctx.strokeStyle = Math.abs(deg) === 90 ? "rgba(244,63,94,0.45)" : (deg === 0 ? COLORS.axis : COLORS.grid);
+      ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(padL + pw, py); ctx.stroke();
+      ctx.fillStyle = COLORS.textDim; ctx.textAlign = "right"; ctx.textBaseline = "middle";
+      ctx.fillText(deg + "°", padL - 5, py);
+    }
+
+    const plotZ = (zArr, color, width, dash) => {
+      if (!zArr) return;
+      ctx.save();
+      ctx.beginPath(); ctx.rect(padL, y0Mag, pw, ph); ctx.clip();
+      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash || []);
+      ctx.beginPath();
+      for (let i = 0; i < freqs.length; i++) {
+        const mag = Math.max(1e-4, Math.hypot(zArr[i].re, zArr[i].im));
+        const db = 20.0 * Math.log10(mag);
+        const px = mapX(freqs[i]), py = mapYMag(db);
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.save();
+      ctx.beginPath(); ctx.rect(padL, y0Ph, pw, ph); ctx.clip();
+      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash || []);
+      ctx.beginPath();
+      let prevDeg = null;
+      for (let i = 0; i < freqs.length; i++) {
+        const deg = (Math.atan2(zArr[i].im, zArr[i].re) * 180.0) / Math.PI;
+        const px = mapX(freqs[i]), py = mapYPh(deg);
+        if (i === 0 || (prevDeg !== null && Math.abs(deg - prevDeg) > 150)) {
+          ctx.moveTo(px, py);
+        } else {
+          ctx.lineTo(px, py);
+        }
+        prevDeg = deg;
+      }
+      ctx.stroke();
+      ctx.restore();
+    };
+
+    // Grid impedance |Z_g|
+    plotZ(ref.z_g_dd, COLORS.gridRef, 1.8, [5, 3]);
+    if (showGFL && anGFL) {
+      plotZ(anGFL.z_qq, COLORS.gfl, 2.0);
+      plotZ(anGFL.z_dd, COLORS.gflSoft, 1.2, [3, 3]);
+    }
+    if (showGFM && anGFM) {
+      plotZ(anGFM.z_qq, COLORS.gfm, 2.0);
+      plotZ(anGFM.z_dd, COLORS.gfmSoft, 1.2, [3, 3]);
+    }
+
+    ctx.fillStyle = COLORS.text;
+    ctx.font = "600 11px system-ui, sans-serif";
+    ctx.textAlign = "left"; ctx.textBaseline = "top";
+    ctx.fillText(
+      lang === "zh"
+        ? "dq 阻抗波特图 (红区: |∠Z|>90° 负阻尼区 | 绿虚线: Z_grid)"
+        : "dq Impedance Bode (Red: |∠Z|>90° Negative Damping | Green: Z_grid)",
+      padL, 5
+    );
+  }
+
+  function _drawEigenvaluePlane(ctx, w, h, anGFL, anGFM, showGFL, showGFM, lang) {
+    // Split cleanly: Left (57%) s-plane pole map + Right (43%) Modal Participation Factor bars
+    const split = w >= 420;
+    const padL = 44, padT = 24, padB = 24;
+    const rightW = split ? Math.max(170, Math.floor(w * 0.41)) : 0;
+    const gap = split ? 10 : 0;
+    const padR = 10;
+    const pw = w - padL - padR - rightW - gap;
+    const ph = h - padT - padB;
+
+    let reMax = 40;
+    const checkEigs = (an) => {
+      if (!an || !an.eigs) return;
+      for (const e of an.eigs) {
+        if (e.re > reMax - 10) reMax = Math.min(260, Math.ceil((e.re + 20) / 20) * 20);
+      }
+    };
+    if (showGFL) checkEigs(anGFL);
+    if (showGFM) checkEigs(anGFM);
+
+    const reMin = -90;
+    const fMax = 75;
+    const mapX = (re) => padL + ((re - reMin) / (reMax - reMin)) * pw;
+    const mapY = (fHz) => padT + (1.0 - (fHz + fMax) / (2 * fMax)) * ph;
+
+    ctx.fillStyle = COLORS.bgPanel;
+    ctx.fillRect(padL, padT, pw, ph);
+    ctx.strokeStyle = COLORS.gridMajor;
+    ctx.strokeRect(padL, padT, pw, ph);
+
+    const x0 = mapX(0);
+    ctx.fillStyle = COLORS.dangerFill;
+    ctx.fillRect(x0, padT, padL + pw - x0, ph);
+
+    ctx.font = "9.5px 'JetBrains Mono', Consolas, monospace";
+    for (let re = -80; re <= reMax; re += 20) {
+      const px = mapX(re);
+      if (px < padL || px > padL + pw) continue;
+      ctx.strokeStyle = re === 0 ? COLORS.danger : COLORS.grid;
+      ctx.lineWidth = re === 0 ? 1.5 : 1;
+      ctx.beginPath(); ctx.moveTo(px, padT); ctx.lineTo(px, padT + ph); ctx.stroke();
+      ctx.fillStyle = re === 0 ? COLORS.danger : COLORS.textDim;
+      ctx.textAlign = "center"; ctx.textBaseline = "top";
+      ctx.fillText(String(re), px, padT + ph + 4);
+    }
+    for (let f = -60; f <= 60; f += 20) {
+      const py = mapY(f);
+      ctx.strokeStyle = f === 0 ? COLORS.axis : COLORS.grid;
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(padL + pw, py); ctx.stroke();
+      ctx.fillStyle = COLORS.textDim;
+      ctx.textAlign = "right"; ctx.textBaseline = "middle";
+      ctx.fillText(f + "Hz", padL - 4, py);
+    }
+
+    ctx.save();
+    ctx.beginPath(); ctx.rect(padL, padT, pw, ph); ctx.clip();
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+    ctx.setLineDash([3, 4]);
+    for (const zeta of [0.05, 0.15]) {
+      const slope = zeta / Math.sqrt(1 - zeta * zeta);
+      const reEnd = -slope * (2 * Math.PI * fMax);
+      ctx.beginPath();
+      ctx.moveTo(x0, mapY(0)); ctx.lineTo(mapX(reEnd), mapY(fMax));
+      ctx.moveTo(x0, mapY(0)); ctx.lineTo(mapX(reEnd), mapY(-fMax));
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+
+    const drawPoles = (an, color, tag) => {
+      if (!an || !an.eigs) return;
+      for (const e of an.eigs) {
+        const fHz = e.im / (2 * Math.PI);
+        if (e.re < reMin - 2 || Math.abs(fHz) > fMax + 2) continue;
+        const px = mapX(e.re), py = mapY(fHz);
+        const unstable = e.re > 0.05;
+        ctx.strokeStyle = unstable ? COLORS.danger : color;
+        ctx.lineWidth = unstable ? 2.4 : 1.9;
+        const r = unstable ? 5.2 : 4.0;
+        ctx.beginPath();
+        ctx.moveTo(px - r, py - r); ctx.lineTo(px + r, py + r);
+        ctx.moveTo(px + r, py - r); ctx.lineTo(px - r, py + r);
+        ctx.stroke();
+
+        if (unstable && fHz >= 0) {
+          ctx.fillStyle = COLORS.danger;
+          ctx.font = "600 9.5px 'JetBrains Mono', Consolas, monospace";
+          ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+          ctx.fillText(`${tag} ${fHz.toFixed(1)}Hz`, px + 6, py - 3);
+        }
+      }
+    };
+
+    if (showGFL) drawPoles(anGFL, COLORS.gfl, "GFL");
+    if (showGFM) drawPoles(anGFM, COLORS.gfm, "GFM");
+    ctx.restore();
+
+    ctx.fillStyle = COLORS.text;
+    ctx.font = "600 10.5px system-ui, sans-serif";
+    ctx.textAlign = "left"; ctx.textBaseline = "top";
+    ctx.fillText(
+      lang === "zh" ? "s 平面特征值 (右半红区=失稳)" : "s-Plane Poles (RHP=Unstable)",
+      padL, 6
+    );
+
+    // Right sub-panel: Modal Participation Factor Horizontal Bars
+    if (split) {
+      const rx0 = padL + pw + gap;
+      ctx.fillStyle = COLORS.bgPanel;
+      ctx.fillRect(rx0, padT, rightW, ph);
+      ctx.strokeStyle = COLORS.gridMajor;
+      ctx.strokeRect(rx0, padT, rightW, ph);
+
+      ctx.fillStyle = COLORS.text;
+      ctx.font = "600 10.5px system-ui, sans-serif";
+      ctx.textAlign = "left"; ctx.textBaseline = "top";
+      ctx.fillText(
+        lang === "zh" ? "主导模态参与因子 (谁推动极点)" : "Dominant Mode Participation",
+        rx0, 6
+      );
+
+      const labels = global.LabPhysics.STATE_LABELS || {};
+      const blocks = [];
+      if (showGFL && anGFL && anGFL.dominant_participation) {
+        blocks.push({ title: `GFL (${anGFL.least_damped_freq_hz.toFixed(1)}Hz)`, color: COLORS.gfl, items: anGFL.dominant_participation.slice(0, 4) });
+      }
+      if (showGFM && anGFM && anGFM.dominant_participation) {
+        blocks.push({ title: `GFM (${anGFM.least_damped_freq_hz.toFixed(1)}Hz)`, color: COLORS.gfm, items: anGFM.dominant_participation.slice(0, 4) });
+      }
+
+      const bh = blocks.length ? (ph - 12) / blocks.length : ph;
+      blocks.forEach((blk, bi) => {
+        const by0 = padT + 6 + bi * bh;
+        ctx.fillStyle = blk.color;
+        ctx.font = "700 10px 'JetBrains Mono', Consolas, monospace";
+        ctx.textAlign = "left"; ctx.textBaseline = "top";
+        ctx.fillText(blk.title, rx0 + 8, by0);
+
+        const rowH = Math.min(20, (bh - 18) / Math.max(blk.items.length, 1));
+        const barMaxW = Math.max(30, rightW - 118);
+        blk.items.forEach((it, idx) => {
+          const ry = by0 + 16 + idx * rowH;
+          const lblObj = labels[it.state];
+          const txt = lblObj ? (lang === "zh" ? lblObj.zh : lblObj.en) : it.state;
+          ctx.fillStyle = COLORS.text;
+          ctx.font = "10px system-ui, sans-serif";
+          ctx.textAlign = "left"; ctx.textBaseline = "middle";
+          ctx.fillText(txt, rx0 + 8, ry + rowH * 0.45);
+
+          const bx = rx0 + 96;
+          const pct = Math.max(0, Math.min(1, it.factor));
+          ctx.fillStyle = "rgba(148, 163, 184, 0.14)";
+          ctx.fillRect(bx, ry + 2, barMaxW, Math.max(6, rowH - 7));
+          ctx.fillStyle = blk.color;
+          ctx.fillRect(bx, ry + 2, barMaxW * pct, Math.max(6, rowH - 7));
+
+          ctx.fillStyle = COLORS.textDim;
+          ctx.font = "9.5px 'JetBrains Mono', Consolas, monospace";
+          ctx.textAlign = "right";
+          ctx.fillText((pct * 100).toFixed(0) + "%", rx0 + rightW - 5, ry + rowH * 0.45);
+        });
+      });
+    }
+  }
+
+  function _colorForMaxReal(re) {
+    // Emerald (<-15) -> Teal (-2) -> Amber (~0) -> Crimson (>+15)
+    if (re <= -15) return "rgb(14, 116, 78)";
+    if (re < -1.0) {
+      const t = (re + 15) / 14.0;
+      const r = Math.round(14 + t * 50);
+      const g = Math.round(116 + t * 60);
+      const b = Math.round(78 - t * 20);
+      return `rgb(${r},${g},${b})`;
+    }
+    if (re < 1.0) {
+      const t = (re + 1.0) / 2.0;
+      const r = Math.round(180 + t * 60);
+      const g = Math.round(165 - t * 90);
+      const b = Math.round(35);
+      return `rgb(${r},${g},${b})`;
+    }
+    const t = Math.min(1.0, (re - 1.0) / 45.0);
+    const r = Math.round(215 + t * 30);
+    const g = Math.round(70 - t * 48);
+    const b = Math.round(60 - t * 25);
+    return `rgb(${r},${g},${b})`;
+  }
+
+  function _drawStabilityHeatmap(canvas, ctx, w, h, hm, sim, hoverPt, lang) {
+    const padL = 50, padR = 16, padT = 26, padB = 30;
+    const pw = w - padL - padR;
+    const ph = h - padT - padB;
+
+    if (!hm) {
+      ctx.fillStyle = COLORS.textMuted || COLORS.text;
+      ctx.font = "12px system-ui, sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(lang === "zh" ? "正在计算二维稳定域..." : "Computing 2D stability map...", w / 2, h / 2);
+      return;
+    }
+
+    canvas._heatmapRect = { x0: padL, y0: padT, pw, ph, hm };
+
+    const { nx, ny, xs, ys, vals, xMin, xMax, yMin, yMax, xLabel, yLabel } = hm;
+    const cw = pw / nx;
+    const ch = ph / ny;
+
+    // Draw cells
+    for (let j = 0; j < ny; j++) {
+      for (let i = 0; i < nx; i++) {
+        const re = vals[j * nx + i];
+        ctx.fillStyle = _colorForMaxReal(re);
+        const px = padL + i * cw;
+        const py = padT + (ny - 1 - j) * ch;
+        ctx.fillRect(px, py, cw + 0.8, ch + 0.8);
+      }
+    }
+
+    // Draw crisp white stability boundary contour where max Re(lambda) = 0
+    const mapX = (v) => padL + ((v - xMin) / Math.max(xMax - xMin, 1e-6)) * pw;
+    const mapY = (v) => padT + (1.0 - (v - yMin) / Math.max(yMax - yMin, 1e-6)) * ph;
+
+    ctx.save();
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    for (let j = 0; j < ny - 1; j++) {
+      for (let i = 0; i < nx - 1; i++) {
+        const v00 = vals[j * nx + i];
+        const v10 = vals[j * nx + (i + 1)];
+        const v01 = vals[(j + 1) * nx + i];
+        const v11 = vals[(j + 1) * nx + (i + 1)];
+        const pts = [];
+        const interp = (a, b, x1, y1, x2, y2) => {
+          if ((a <= 0 && b > 0) || (a > 0 && b <= 0)) {
+            const f = (0 - a) / (b - a);
+            pts.push([x1 + f * (x2 - x1), y1 + f * (y2 - y1)]);
+          }
+        };
+        const x0c = mapX(xs[i]), x1c = mapX(xs[i + 1]);
+        const y0c = mapY(ys[j]), y1c = mapY(ys[j + 1]);
+        interp(v00, v10, x0c, y0c, x1c, y0c);
+        interp(v10, v11, x1c, y0c, x1c, y1c);
+        interp(v01, v11, x0c, y1c, x1c, y1c);
+        interp(v00, v01, x0c, y0c, x0c, y1c);
+        if (pts.length >= 2) {
+          ctx.moveTo(pts[0][0], pts[0][1]);
+          ctx.lineTo(pts[1][0], pts[1][1]);
+        }
+      }
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    // Frame + axes ticks
+    ctx.strokeStyle = COLORS.gridMajor;
+    ctx.strokeRect(padL, padT, pw, ph);
+
+    ctx.font = "10px 'JetBrains Mono', Consolas, monospace";
+    for (let k = 0; k <= 4; k++) {
+      const xv = xMin + (k / 4) * (xMax - xMin);
+      const px = mapX(xv);
+      ctx.fillStyle = COLORS.textDim;
+      ctx.textAlign = "center"; ctx.textBaseline = "top";
+      ctx.fillText(xv.toFixed(1), px, padT + ph + 4);
+
+      const yv = yMin + (k / 4) * (yMax - yMin);
+      const py = mapY(yv);
+      ctx.textAlign = "right"; ctx.textBaseline = "middle";
+      ctx.fillText(yv.toFixed(0), padL - 5, py);
+    }
+
+    // Current operating point crosshair pin
+    if (sim) {
+      let curX, curY;
+      if (hm.mapKind === "gfl_scr_pll") {
+        curX = sim.grid.scr; curY = sim.gfl.f_pll;
+      } else if (hm.variant === "droop_dvc") {
+        curX = sim.grid.scr; curY = sim.gfm.d_virt;
+      } else {
+        curX = sim.gfm.j_virt; curY = sim.gfm.d_virt;
+      }
+      if (curX >= xMin && curX <= xMax && curY >= yMin && curY <= yMax) {
+        const cx = mapX(curX), cy = mapY(curY);
+        ctx.save();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 6.5, 0, Math.PI * 2);
+        ctx.moveTo(cx - 10, cy); ctx.lineTo(cx + 10, cy);
+        ctx.moveTo(cx, cy - 10); ctx.lineTo(cx, cy + 10);
+        ctx.stroke();
+        ctx.fillStyle = "#38bdf8";
+        ctx.beginPath(); ctx.arc(cx, cy, 3.2, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // Hover tooltip
+    if (hoverPt) {
+      const msg = `${xLabel}=${hoverPt.x.toFixed(2)}, ${yLabel}=${hoverPt.y.toFixed(1)} | Re=${hoverPt.re >= 0 ? "+" : ""}${hoverPt.re.toFixed(1)} (${hoverPt.re > 0.05 ? "UNSTABLE" : "STABLE"})`;
+      ctx.save();
+      ctx.font = "600 10px 'JetBrains Mono', Consolas, monospace";
+      const tw = ctx.measureText(msg).width;
+      const bx = Math.min(padL + pw - tw - 14, Math.max(padL + 6, hoverPt.px + 10));
+      const by = Math.max(padT + 6, hoverPt.py - 24);
+      ctx.fillStyle = "rgba(7, 11, 17, 0.90)";
+      ctx.strokeStyle = "#38bdf8";
+      ctx.fillRect(bx, by, tw + 10, 18);
+      ctx.strokeRect(bx, by, tw + 10, 18);
+      ctx.fillStyle = "#f8fafc";
+      ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      ctx.fillText(msg, bx + 5, by + 9);
+      ctx.restore();
+    }
+
+    // Title & axis labels
+    ctx.fillStyle = COLORS.text;
+    ctx.font = "600 11px system-ui, sans-serif";
+    ctx.textAlign = "left"; ctx.textBaseline = "top";
+    const mapTitle = lang === "zh"
+      ? `稳定域相图 (${xLabel} × ${yLabel})  — 点击任意格跳转工况 [白线: Re=0]`
+      : `Stability Phase Map (${xLabel} × ${yLabel}) — Click any point to jump [White: Re=0]`;
+    ctx.fillText(mapTitle, padL, 6);
+
+    ctx.fillStyle = COLORS.textDim;
+    ctx.font = "600 10px 'JetBrains Mono', Consolas, monospace";
+    ctx.textAlign = "right"; ctx.textBaseline = "top";
+    ctx.fillText(xLabel, padL + pw, padT + ph + 15);
+  }
+
+  global.LabCharts = {
+    drawOscilloscope,
+    drawPhasePortrait,
+    drawPhasorDiagram,
+    drawStabilityAnalyzer,
+  };
+})(typeof window !== "undefined" ? window : globalThis);
