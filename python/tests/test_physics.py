@@ -5,22 +5,26 @@ Uses Python stdlib unittest + numpy (zero extra test dependencies).
 
 from __future__ import annotations
 
-import math
+import os
+import re
+import subprocess
 import sys
 import unittest
 from pathlib import Path
+
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from dataclasses import replace
+
 from weak_grid_lab import (
-    DisturbanceEvent,
+    PRESETS,
     GFLParams,
     GFMParams,
     GridParams,
-    PRESETS,
     analyze_small_signal,
     dump_case_dict,
     gfl_equilibrium,
@@ -28,9 +32,7 @@ from weak_grid_lab import (
     load_case_dict,
     run_all_benchmarks,
     simulate_inverter,
-    verify_analytical_vs_fd_jacobian,
 )
-from dataclasses import replace
 from weak_grid_lab.solver import gfl_rhs, gfm_rhs
 
 
@@ -165,6 +167,25 @@ class TestPhysicsKernel(unittest.TestCase):
         self.assertEqual(m2.variant, "droop_dvc")
         self.assertEqual(e2.kind, "sag")
         self.assertEqual(meta["gfmVariant"], "droop_dvc")
+
+    def test_cli_version_matches_pyproject(self) -> None:
+        from weak_grid_lab import __version__
+
+        pyproject_text = (ROOT.parent / "pyproject.toml").read_text(encoding="utf-8")
+        match = re.search(r'(?m)^version\s*=\s*"([^"]+)"', pyproject_text)
+        self.assertIsNotNone(match)
+        expected = match.group(1)
+        self.assertEqual(__version__, expected)
+
+        proc = subprocess.run(
+            [sys.executable, "-m", "weak_grid_lab.cli", "--version"],
+            cwd=str(ROOT.parent),
+            env={**os.environ, "PYTHONPATH": str(ROOT)},
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertEqual(proc.stdout.strip(), f"weak-grid-lab {expected}")
 
 
 if __name__ == "__main__":

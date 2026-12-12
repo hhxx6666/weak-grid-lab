@@ -15,14 +15,13 @@ from __future__ import annotations
 
 import math
 from dataclasses import replace
-from typing import Dict, List, Tuple
+
 import numpy as np
 
 from .analysis import analyze_small_signal, linearize_closed_loop
 from .models import GFLParams, GFMParams, GridParams, dq_from_DQ
 from .presets import PRESETS
-from .solver import _gfl_gains, gfl_equilibrium, gfm_equilibrium, solve_pcc_power_flow
-
+from .solver import _gfl_gains, gfm_equilibrium, solve_pcc_power_flow
 
 # ---------------------------------------------------------------------------
 # 1. Independent Closed-Form Wen (2015) / Sun (2011) Analytical GFL Admittance
@@ -32,7 +31,7 @@ def wen2015_analytical_gfl_admittance(
     grid: GridParams,
     p: GFLParams,
     omega_rad_s: float,
-) -> Tuple[np.ndarray, float]:
+) -> tuple[np.ndarray, float]:
     """
     Independent closed-form frequency-domain 2x2 dq admittance Y_gfl(jw) in the
     steady-state PCC-voltage-aligned d-q frame following:
@@ -136,7 +135,7 @@ def sun2011_critical_scr_analytical(
     p_ref: float = 0.80,
     scr_lo: float = 1.15,
     scr_hi: float = 6.0,
-) -> Tuple[float, float]:
+) -> tuple[float, float]:
     """
     Find critical SCR where Sun (2011) / Wen (2015) Generalized Nyquist Criterion
     crosses marginal stability (min phase margin crosses 0 deg / (-1, j0) encirclement)
@@ -145,7 +144,7 @@ def sun2011_critical_scr_analytical(
     """
     freqs = np.logspace(math.log10(2.0), math.log10(150.0), 120)
 
-    def is_unstable_gnc(scr: float) -> Tuple[bool, float]:
+    def is_unstable_gnc(scr: float) -> tuple[bool, float]:
         grid = GridParams(scr=scr, xr_ratio=xr_ratio)
         p = GFLParams(p_ref=p_ref, f_pll=f_pll)
         wb = grid.omega_b
@@ -198,7 +197,7 @@ def ode_critical_scr(
     p_ref: float = 0.80,
     scr_lo: float = 1.15,
     scr_hi: float = 6.0,
-) -> Tuple[float, float]:
+) -> tuple[float, float]:
     """Find critical SCR where full 15-state GFL ODE max(Re(lambda)) crosses 0."""
     lo, hi = scr_lo, scr_hi
     f_crit = 0.0
@@ -222,7 +221,7 @@ def ode_critical_scr(
 # 2. Kundur (1994, Ch. 12) Analytical 2nd-Order Swing Equation Benchmark
 # ---------------------------------------------------------------------------
 
-def kundur1994_vsg_benchmark(grid: GridParams, p: GFMParams) -> Dict[str, float]:
+def kundur1994_vsg_benchmark(grid: GridParams, p: GFMParams) -> dict[str, float]:
     """
     Compare classical 2nd-order swing equation analytical (f_n, zeta)
     against full 14-state nonlinear VSG eigenvalues.
@@ -272,7 +271,7 @@ def analytical_jacobian_droop_dvc(
     v_cD, v_cQ = x0[2], x0[3]
     i_gD, i_gQ = x0[4], x0[5]
     delta = x0[6]
-    p_filt, q_filt = x0[7], x0[8]
+    _p_filt, q_filt = x0[7], x0[8]
     i_fd_lpf, i_fq_lpf = x0[9], x0[10]
 
     c = math.cos(delta)
@@ -362,7 +361,7 @@ def analytical_jacobian_droop_dvc(
 def verify_analytical_vs_fd_jacobian(
     grid: GridParams | None = None,
     p: GFMParams | None = None,
-) -> Dict[str, float]:
+) -> dict[str, float]:
     """Compare exact analytical 11x11 Jacobian against central-difference (eps=1e-6)."""
     if grid is None:
         grid = GridParams(scr=3.0, xr_ratio=7.0)
@@ -383,12 +382,12 @@ def verify_analytical_vs_fd_jacobian(
     }
 
 
-def cross_architecture_matrix() -> List[Dict]:
+def cross_architecture_matrix() -> list[dict]:
     """
     4. Cross-Architecture Robustness Matrix across all 6 presets comparing:
        GFL (SRF-PLL) vs GFM-VSG (vsg_va) vs GFM-Droop (droop_dvc).
     """
-    rows: List[Dict] = []
+    rows: list[dict] = []
     for key, pr in PRESETS.items():
         gfm_dvc = replace(pr.gfm, variant="droop_dvc")
         an_gfl = analyze_small_signal("gfl", pr.grid, pr.gfl)
@@ -413,7 +412,7 @@ def cross_architecture_matrix() -> List[Dict]:
     return rows
 
 
-def run_all_benchmarks() -> Dict:
+def run_all_benchmarks() -> dict:
     """Execute all 4 benchmark & verification sections and return structured report."""
     sun_rows = []
     for f_pll, xr in [(12.0, 8.0), (20.0, 8.0), (35.0, 8.0), (20.0, 4.0)]:

@@ -6,20 +6,19 @@ inverters connected to a weak AC grid in the global synchronous D-Q frame.
 from __future__ import annotations
 
 import math
-from typing import Dict, List, Optional, Tuple
+
 import numpy as np
 
 from .models import (
     DisturbanceEvent,
+    DQ_from_dq,
     GFLParams,
     GFMParams,
     GridParams,
-    DQ_from_dq,
     dq_from_DQ,
     grid_inputs_at_time,
     saturate_vector,
 )
-
 
 # ---------------------------------------------------------------------------
 # GFL State Indices (15 states)
@@ -51,7 +50,7 @@ GFM_DROOP_STATE_NAMES = [
 GFM_N_STATES = len(GFM_VSG_STATE_NAMES)
 
 
-def state_names_for(mode: str, params=None) -> List[str]:
+def state_names_for(mode: str, params=None) -> list[str]:
     if mode == "gfl":
         return list(GFL_STATE_NAMES)
     if params is not None and getattr(params, "variant", "vsg_va") == "droop_dvc":
@@ -59,7 +58,7 @@ def state_names_for(mode: str, params=None) -> List[str]:
     return list(GFM_VSG_STATE_NAMES)
 
 
-def _gfl_gains(grid: GridParams, p: GFLParams) -> Tuple[float, float, float, float]:
+def _gfl_gains(grid: GridParams, p: GFLParams) -> tuple[float, float, float, float]:
     wn_pll = 2.0 * math.pi * p.f_pll
     kp_pll = 2.0 * p.zeta_pll * wn_pll
     ki_pll = wn_pll * wn_pll
@@ -70,7 +69,7 @@ def _gfl_gains(grid: GridParams, p: GFLParams) -> Tuple[float, float, float, flo
     return kp_pll, ki_pll, kp_i, ki_i
 
 
-def _gfm_gains(grid: GridParams, p: GFMParams) -> Tuple[float, float]:
+def _gfm_gains(grid: GridParams, p: GFMParams) -> tuple[float, float]:
     w_ci = 2.0 * math.pi * p.f_ci
     kp_i = w_ci * grid.l_f / grid.omega_b
     ki_i = w_ci * grid.r_f + (w_ci * kp_i) / 5.0
@@ -86,7 +85,7 @@ def gfl_control_step(
     i_fD: float,
     i_fQ: float,
     dp_ref: float = 0.0,
-) -> Tuple[float, float, np.ndarray, Dict[str, float]]:
+) -> tuple[float, float, np.ndarray, dict[str, float]]:
     """
     Evaluate GFL controller algebraics & controller state derivatives given PCC voltage
     and filter inductor current. Shared between full closed-loop ODE and open-PCC
@@ -187,10 +186,10 @@ def gfl_rhs(
     x: np.ndarray,
     grid: GridParams,
     p: GFLParams,
-    event: Optional[DisturbanceEvent] = None,
-) -> Tuple[np.ndarray, Dict[str, float]]:
+    event: DisturbanceEvent | None = None,
+) -> tuple[np.ndarray, dict[str, float]]:
     """Full 15-state closed-loop ODE right-hand side for GFL connected to weak grid."""
-    v_gD, v_gQ, v_g_mag, theta_g, df_g, scr_eff, dp_ref = grid_inputs_at_time(t, grid, event)
+    v_gD, v_gQ, _v_g_mag, theta_g, df_g, scr_eff, dp_ref = grid_inputs_at_time(t, grid, event)
     wb = grid.omega_b
 
     z_g = 1.0 / max(scr_eff, 0.2)
@@ -259,7 +258,7 @@ def gfm_control_step(
     i_gD: float,
     i_gQ: float,
     dp_ref: float = 0.0,
-) -> Tuple[float, float, np.ndarray, Dict[str, float]]:
+) -> tuple[float, float, np.ndarray, dict[str, float]]:
     """
     Evaluate Dynamic Virtual Admittance GFM/VSG controller algebraics & derivatives.
     Models an authentic virtual synchronous stator impedance (R_v + (s/wb + j) X_v)
@@ -378,7 +377,7 @@ def gfm_droop_control_step(
     i_gD: float,
     i_gQ: float,
     dp_ref: float = 0.0,
-) -> Tuple[float, float, np.ndarray, Dict[str, float]]:
+) -> tuple[float, float, np.ndarray, dict[str, float]]:
     """
     Variant B: Classic P-f / Q-V Droop Direct-Voltage-Controlled (DVC) GFM.
     11 states total (5 controller states: delta_dvc, p_filt, q_filt, i_fd_lpf, i_fq_lpf).
@@ -470,10 +469,10 @@ def gfm_rhs(
     x: np.ndarray,
     grid: GridParams,
     p: GFMParams,
-    event: Optional[DisturbanceEvent] = None,
-) -> Tuple[np.ndarray, Dict[str, float]]:
+    event: DisturbanceEvent | None = None,
+) -> tuple[np.ndarray, dict[str, float]]:
     """Full closed-loop ODE right-hand side for GFM (supports 'vsg_va' and 'droop_dvc')."""
-    v_gD, v_gQ, v_g_mag, theta_g, df_g, scr_eff, dp_ref = grid_inputs_at_time(t, grid, event)
+    v_gD, v_gQ, _v_g_mag, theta_g, df_g, scr_eff, dp_ref = grid_inputs_at_time(t, grid, event)
     wb = grid.omega_b
 
     z_g = 1.0 / max(scr_eff, 0.2)
@@ -544,7 +543,7 @@ def solve_pcc_power_flow(
     p_ref: float,
     q_ref: float,
     k_qv: float = 0.0,
-) -> Tuple[complex, complex, bool]:
+) -> tuple[complex, complex, bool]:
     """
     Solve steady-state PCC phasor V_p and line current I_g delivering
     (P_ref, Q_ref + k_qv * (V_g - |V_p|)) into infinite bus V_g through Z_g.
@@ -555,7 +554,7 @@ def solve_pcc_power_flow(
     v_p = complex(grid.v_g, min(0.5, p_ref * grid.x_g / max(grid.v_g, 0.5)))
 
     for _ in range(50):
-        def resid(vc: complex) -> Tuple[float, float, complex]:
+        def resid(vc: complex) -> tuple[float, float, complex]:
             ig = (vc - v_g) / z_g
             sc = vc * ig.conjugate()
             q_tgt = q_ref + k_qv * (grid.v_g - abs(vc))
@@ -584,7 +583,7 @@ def solve_pcc_power_flow(
     return v_p, i_g, False
 
 
-def gfl_equilibrium(grid: GridParams, p: GFLParams) -> Tuple[np.ndarray, bool]:
+def gfl_equilibrium(grid: GridParams, p: GFLParams) -> tuple[np.ndarray, bool]:
     """Compute exact steady-state equilibrium vector for GFL."""
     v_p, i_g, ok = solve_pcc_power_flow(grid, p.p_ref, p.q_ref, p.k_qv)
     v_c = v_p / complex(1.0, grid.r_d * grid.c_f)
@@ -619,7 +618,7 @@ def gfl_equilibrium(grid: GridParams, p: GFLParams) -> Tuple[np.ndarray, bool]:
     return x0, ok and ok_n
 
 
-def gfm_equilibrium(grid: GridParams, p: GFMParams) -> Tuple[np.ndarray, bool]:
+def gfm_equilibrium(grid: GridParams, p: GFMParams) -> tuple[np.ndarray, bool]:
     """
     Compute exact steady-state equilibrium for Dynamic Virtual Admittance GFM/VSG:
     In steady state: dw_vsg = 0, P = P_ref, V_p + Z_v I_v = E e^{j delta_vsg},
@@ -635,7 +634,7 @@ def gfm_equilibrium(grid: GridParams, p: GFMParams) -> Tuple[np.ndarray, bool]:
 
     ok = False
     for _ in range(50):
-        def resid(d_val: float, e_val: float) -> Tuple[float, float, complex, complex, float, float]:
+        def resid(d_val: float, e_val: float) -> tuple[float, float, complex, complex, float, float]:
             e_vec = complex(e_val * math.cos(d_val), e_val * math.sin(d_val))
             i_g_c = (e_vec - v_g) / z_tot
             v_p_c = v_g + z_g * i_g_c
@@ -644,7 +643,7 @@ def gfm_equilibrium(grid: GridParams, p: GFMParams) -> Tuple[np.ndarray, bool]:
             f2 = e_val - (p.v_ref + p.k_q * (p.q_ref - s_c.imag))
             return f1, f2, v_p_c, i_g_c, s_c.real, s_c.imag
 
-        f1, f2, v_p, i_g, p_val, q_val = resid(delta, e_mag)
+        f1, f2, v_p, i_g, _p_val, _q_val = resid(delta, e_mag)
         if math.hypot(f1, f2) < 1e-11:
             ok = True
             break
@@ -673,9 +672,7 @@ def gfm_equilibrium(grid: GridParams, p: GFMParams) -> Tuple[np.ndarray, bool]:
     i_c = complex(0.0, grid.c_f) * v_c
     i_f = i_g + i_c
 
-    v_pd, v_pq = dq_from_DQ(v_p.real, v_p.imag, delta)
     i_fd, i_fq = dq_from_DQ(i_f.real, i_f.imag, delta)
-    i_gd, i_gq = dq_from_DQ(i_g.real, i_g.imag, delta)
 
     if p.variant == "droop_dvc":
         x0 = np.array([
@@ -716,7 +713,7 @@ def _polish_equilibrium(
     f_fn,
     max_iter: int = 20,
     tol: float = 1e-10,
-) -> Tuple[np.ndarray, bool]:
+) -> tuple[np.ndarray, bool]:
     """Damped Newton solver to polish steady-state equilibrium to machine precision."""
     x = x0.copy()
     n = len(x)
@@ -753,7 +750,7 @@ def rk4_step(
     t: float,
     x: np.ndarray,
     dt: float,
-) -> Tuple[np.ndarray, Dict[str, float]]:
+) -> tuple[np.ndarray, dict[str, float]]:
     """Single 4th-order Runge-Kutta step."""
     k1, aux = rhs_fn(t, x)
     k2, _ = rhs_fn(t + 0.5 * dt, x + 0.5 * dt * k1)
@@ -767,25 +764,29 @@ def simulate_inverter(
     mode: str,
     grid: GridParams,
     params,
-    event: Optional[DisturbanceEvent] = None,
+    event: DisturbanceEvent | None = None,
     t_end: float = 2.0,
     dt: float = 1e-4,
     downsample: int = 10,
-) -> Dict[str, np.ndarray]:
+) -> dict[str, np.ndarray]:
     """
     Run a time-domain simulation for 'gfl' or 'gfm'.
     Returns dictionary of sampled time series arrays.
     """
     if mode == "gfl":
         x, _ = gfl_equilibrium(grid, params)
-        rhs = lambda t, xv: gfl_rhs(t, xv, grid, params, event)
+
+        def rhs(t: float, xv: np.ndarray) -> tuple[np.ndarray, dict[str, float]]:
+            return gfl_rhs(t, xv, grid, params, event)
     elif mode == "gfm":
         x, _ = gfm_equilibrium(grid, params)
-        rhs = lambda t, xv: gfm_rhs(t, xv, grid, params, event)
+
+        def rhs(t: float, xv: np.ndarray) -> tuple[np.ndarray, dict[str, float]]:
+            return gfm_rhs(t, xv, grid, params, event)
     else:
         raise ValueError(f"Unknown mode: {mode}")
 
-    n_steps = int(round(t_end / dt))
+    n_steps = round(t_end / dt)
     n_out = n_steps // downsample + 1
     out_t = np.empty(n_out, dtype=np.float64)
     out_freq = np.empty(n_out, dtype=np.float64)

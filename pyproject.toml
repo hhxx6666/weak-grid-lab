@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "weak-grid-lab"
-version = "0.1.0"
+version = "0.2.0"
 description = "Interactive Weak Grid & Grid-Forming (GFM/VSG) vs Grid-Following (GFL) Instability Laboratory"
 readme = "README.md"
 license = {text = "MIT"}
@@ -12,6 +12,12 @@ requires-python = ">=3.10"
 dependencies = [
     "numpy>=1.24",
 ]
+
+[project.urls]
+Homepage = "https://hhxx6666.github.io/weak-grid-lab/"
+Repository = "https://github.com/hhxx6666/weak-grid-lab"
+Issues = "https://github.com/hhxx6666/weak-grid-lab/issues"
+Changelog = "https://github.com/hhxx6666/weak-grid-lab/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 plots = ["matplotlib>=3.7"]
@@ -21,3 +27,7 @@ weak-grid-lab = "weak_grid_lab.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["python"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 120

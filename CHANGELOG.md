@@ -5,6 +5,22 @@ All notable changes to **WeakGrid-GFM Lab** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-12
+
+### Added
+- **Paired GFL / GFM Time-Domain CSV Export (TraceLab CSV Integration)**:
+  - Added `TwinLabSimulator.exportInverterCSV("gfl" | "gfm")` producing canonical single-inverter CSVs (`time_s`, `freq_Hz`, `P_pu`, `Q_pu`, `Vp_pu`, `Ig_pu`, `delta_deg`, `trigger_event`, `va..ic`) with automatic `0 -> 1` disturbance trigger markers and diverged `NaN` row filtering so exported pairs drop directly into [TraceLab CSV](https://hhxx6666.github.io/tracelab-csv/).
+  - Upgraded the Web topbar CSV control into a bilingual dropdown (`Export GFL/GFM CSV`) supporting paired GFM+GFL download, individual GFM/GFL downloads, combined twin CSV download, and a direct link to TraceLab CSV.
+- **CLI Version & Package Metadata**:
+  - Added `weak-grid-lab --version` / `-V` (backed by `weak_grid_lab.__version__` synced with `pyproject.toml` / `importlib.metadata`) and `[project.urls]` metadata in `pyproject.toml`.
+- **Engineering Baseline & Repository Hygiene**:
+  - Added `.gitattributes` marking `dist/weak-grid-lab-standalone.html` as `linguist-generated=true`.
+  - Upgraded `.github/workflows/ci.yml` and `.github/workflows/pages.yml` to `actions/checkout@v7` (`persist-credentials: false`), `actions/setup-node@v7`, top-level `permissions: { contents: read }`, OS × Python 3.11/3.12/3.13 test matrix (`ubuntu-latest`, `windows-latest`), Ruff + Biome static checks, and standalone HTML artifact upload.
+
+### Changed
+- Cleaned up Python package and test files to pass `ruff check python` with 0 errors and `web/js` to pass `@biomejs/biome` with 0 errors.
+- Added prominent GitHub Pages live laboratory and single-file Release links at the top of `README.md` and `README.zh-CN.md`.
+
 ## [0.1.0] - 2026-12-10
 
 ### Added

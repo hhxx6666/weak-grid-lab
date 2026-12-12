@@ -18,6 +18,12 @@
       pause: "暂停",
       play: "运行",
       reset: "重置平衡",
+      export_csv: "导出 GFL/GFM CSV",
+      export_csv_pair: "导出 GFM + GFL 配对 CSV（TraceLab 对比）",
+      export_csv_gfm: "导出 GFM 时域仿真 CSV",
+      export_csv_gfl: "导出 GFL 时域仿真 CSV",
+      export_csv_twin: "导出合并双机 CSV（全通道）",
+      open_tracelab: "在 TraceLab CSV 中定量对比 ↗",
       export_json: "导出工况",
       import_json: "导入工况",
       theory_btn: "方程与适用域",
@@ -68,6 +74,12 @@
       pause: "Pause",
       play: "Run",
       reset: "Reset Eq",
+      export_csv: "GFL/GFM CSV",
+      export_csv_pair: "Export GFM + GFL Pair CSV (TraceLab)",
+      export_csv_gfm: "Export GFM Time-Domain CSV",
+      export_csv_gfl: "Export GFL Time-Domain CSV",
+      export_csv_twin: "Export Combined Twin CSV",
+      open_tracelab: "Compare in TraceLab CSV ↗",
       export_json: "Export Case",
       import_json: "Import Case",
       theory_btn: "Model & Scope",
@@ -367,7 +379,9 @@
     const el = $(containerId);
     el.querySelectorAll("button").forEach((btn) => {
       btn.addEventListener("click", () => {
-        el.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
+        el.querySelectorAll("button").forEach((b) => {
+          b.classList.remove("active");
+        });
         btn.classList.add("active");
         onChange(btn.getAttribute("data-val"));
       });
@@ -516,16 +530,82 @@
     scheduleSmallSignalAnalysis(true);
   });
 
-  // CSV Export
-  $("btnExportCSV").addEventListener("click", () => {
-    const csv = sim.exportCSV();
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  // CSV Export (GFL / GFM paired for TraceLab CSV, individual, or combined twin)
+  function triggerCsvDownload(csvText, filename) {
+    const blob = new Blob([csvText], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `weak_grid_lab_SCR${sim.grid.scr.toFixed(2)}_t${sim.t.toFixed(1)}s.csv`;
+    a.download = filename;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function closeCsvMenu() {
+    const menu = $("csvExportMenu");
+    if (menu) menu.classList.remove("open");
+    const btn = $("btnExportCSV");
+    if (btn) btn.setAttribute("aria-expanded", "false");
+  }
+
+  function csvTagSuffix() {
+    return `SCR${sim.grid.scr.toFixed(2)}_t${sim.t.toFixed(1)}s`;
+  }
+
+  $("btnExportCSV").addEventListener("click", (e) => {
+    e.stopPropagation();
+    const menu = $("csvExportMenu");
+    const nextOpen = !menu.classList.contains("open");
+    menu.classList.toggle("open", nextOpen);
+    $("btnExportCSV").setAttribute("aria-expanded", nextOpen ? "true" : "false");
+  });
+
+  $("btnExportGFMCSV").addEventListener("click", () => {
+    triggerCsvDownload(
+      sim.exportInverterCSV("gfm"),
+      `weak_grid_gfm_${sim.gfm.variant}_${csvTagSuffix()}.csv`
+    );
+    closeCsvMenu();
+  });
+
+  $("btnExportGFLCSV").addEventListener("click", () => {
+    triggerCsvDownload(
+      sim.exportInverterCSV("gfl"),
+      `weak_grid_gfl_${csvTagSuffix()}.csv`
+    );
+    closeCsvMenu();
+  });
+
+  $("btnExportPairCSV").addEventListener("click", () => {
+    const suffix = csvTagSuffix();
+    triggerCsvDownload(
+      sim.exportInverterCSV("gfm"),
+      `weak_grid_gfm_${sim.gfm.variant}_${suffix}.csv`
+    );
+    setTimeout(() => {
+      triggerCsvDownload(
+        sim.exportInverterCSV("gfl"),
+        `weak_grid_gfl_${suffix}.csv`
+      );
+    }, 250);
+    closeCsvMenu();
+  });
+
+  $("btnExportTwinCSV").addEventListener("click", () => {
+    triggerCsvDownload(
+      sim.exportCSV(),
+      `weak_grid_lab_${csvTagSuffix()}.csv`
+    );
+    closeCsvMenu();
+  });
+
+  document.addEventListener("click", (e) => {
+    const wrap = $("csvExportDropdown");
+    if (wrap && !wrap.contains(e.target)) closeCsvMenu();
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeCsvMenu();
   });
 
   // Reproducible Case JSON Export / Import (weak-grid-lab/case/v1)

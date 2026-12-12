@@ -179,6 +179,45 @@
       assert(meta.event && meta.event.kind === "phase_jump", "imported event kind");
     });
 
+    // 6. Paired GFL / GFM Time-Domain CSV Export (TraceLab CSV Compatibility)
+    run("csv_export:gfl_gfm_pair_and_trigger", () => {
+      const pr = P.PRESETS.freq_inertia;
+      const sim = new P.TwinLabSimulator(
+        Object.assign(P.defaultGrid(), pr.grid),
+        Object.assign(P.defaultGFL(), pr.gfl),
+        Object.assign(P.defaultGFM(), pr.gfm)
+      );
+      sim.stepDuration(0.10);
+      sim.injectEvent({ kind: "freq_drop", df_hz: -0.5, rocof_hz_s: -1.5, t_start: sim.t + 0.02 });
+      sim.stepDuration(0.30);
+
+      const gfmCsv = sim.exportInverterCSV("gfm");
+      const gflCsv = sim.exportInverterCSV("gfl");
+      const twinCsv = sim.exportCSV();
+
+      const gfmLines = gfmCsv.trim().split("\n");
+      const gflLines = gflCsv.trim().split("\n");
+      const twinLines = twinCsv.trim().split("\n");
+
+      const expectedHeader = "time_s,freq_Hz,P_pu,Q_pu,Vp_pu,Ig_pu,delta_deg,trigger_event,va_pu,vb_pu,vc_pu,ia_pu,ib_pu,ic_pu";
+      assert(gfmLines[0] === expectedHeader, `Unexpected GFM CSV header: ${gfmLines[0]}`);
+      assert(gflLines[0] === expectedHeader, "GFL and GFM CSV headers must match identically for TraceLab CSV");
+      assert(gfmLines.length > 50 && gflLines.length > 50, "Exported CSVs must contain time-domain samples");
+      assert(!gfmCsv.includes("NaN") && !gflCsv.includes("NaN"), "Exported single-inverter CSVs must not contain NaN");
+      assert(twinLines[0].startsWith("t_s,f_gfl_Hz,f_gfm_Hz,"), "Combined twin CSV header must remain backwards-compatible");
+
+      const triggers = gfmLines.slice(1).map((line) => Number(line.split(",")[7]));
+      assert(triggers[0] === 0 && triggers[triggers.length - 1] === 1, "trigger_event must transition 0 -> 1 at disturbance");
+
+      let threw = false;
+      try {
+        sim.exportInverterCSV("unknown");
+      } catch (_err) {
+        threw = true;
+      }
+      assert(threw, "exportInverterCSV must reject invalid modes");
+    });
+
     const passed = results.filter((r) => r.ok).length;
     const failed = results.length - passed;
     return { total: results.length, passed, failed, results };

@@ -7,14 +7,15 @@ from __future__ import annotations
 
 import argparse
 import json
-import sys
 from pathlib import Path
+
 import numpy as np
 
+from . import __version__
 from .analysis import analyze_small_signal
 from .benchmarks import run_all_benchmarks
-from .case_io import dump_case_dict, load_case_file, save_case_file
-from .models import GFLParams, GFMParams, GridParams
+from .case_io import load_case_file
+from .models import GFLParams, GridParams
 from .presets import PRESETS
 from .solver import simulate_inverter
 
@@ -85,7 +86,7 @@ def cmd_presets() -> int:
             f_max = float(np.nanmax(sim["freq_hz"]))
             i_max = float(np.nanmax(sim["i_g_mag"]))
             print(
-                f"{key:<22} {mode.upper():<4} {str(an['eq_ok']):<5} {an['status']:<9} "
+                f"{key:<22} {mode.upper():<4} {an['eq_ok']!s:<5} {an['status']:<9} "
                 f"{an['max_real']:+7.2f} {an['least_damped_freq_hz']:6.2f}Hz {an['least_damped_zeta']:+7.3f} "
                 f"{an['phase_margin_deg']:+6.1f}d {an['vector_margin']:6.3f} | "
                 f"[{f_min:5.2f}, {f_max:5.2f}] {i_max:5.2f} {p_end:6.3f}"
@@ -124,7 +125,16 @@ def cmd_sweep(out_path: str | None) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Weak Grid & GFM/VSG Instability Lab CLI")
+    parser = argparse.ArgumentParser(
+        prog="weak-grid-lab",
+        description="Weak Grid & GFM/VSG Instability Lab CLI",
+    )
+    parser.add_argument(
+        "-V",
+        "--version",
+        action="version",
+        version=f"%(prog)s {__version__}",
+    )
     sub = parser.add_subparsers(dest="cmd")
     sub.add_parser("presets", help="Run small-signal and time-domain diagnostics for all presets")
     sub.add_parser("benchmark", help="Run Sun 2011 / Wen 2015 / Kundur 1994 external benchmarks & Jacobian audit")

@@ -103,6 +103,63 @@ html, body {
   flex-wrap: wrap;
 }
 
+.dropdown {
+  position: relative;
+  display: inline-flex;
+}
+
+.dropdown-menu {
+  position: absolute;
+  top: calc(100% + 5px);
+  right: 0;
+  min-width: 248px;
+  padding: 5px;
+  border-radius: 8px;
+  border: 1px solid var(--border-hi);
+  background: var(--bg-elevated);
+  box-shadow: 0 12px 30px rgba(2, 6, 23, 0.65);
+  display: none;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 60;
+}
+
+.dropdown-menu.open {
+  display: flex;
+}
+
+.dropdown-item {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  color: var(--text);
+  border: none;
+  border-radius: 5px;
+  padding: 6px 9px;
+  font-family: var(--sans);
+  font-size: 11.5px;
+  cursor: pointer;
+  text-decoration: none;
+  display: block;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.dropdown-item:hover {
+  background: var(--bg-hover);
+  color: #f8fafc;
+}
+
+.dropdown-link {
+  color: var(--gfm);
+  font-weight: 600;
+}
+
+.dropdown-sep {
+  height: 1px;
+  margin: 3px 4px;
+  background: var(--border);
+}
+
 .segmented {
   display: inline-flex;
   background: var(--bg-root);
@@ -673,7 +730,17 @@ input[type="range"]::-webkit-slider-thumb:hover {
 
       <div class="sim-clock" id="simClock">t = 0.00 s</div>
 
-      <button class="btn" id="btnExportCSV" title="Export Oscilloscope Data">CSV</button>
+      <div class="dropdown" id="csvExportDropdown">
+        <button class="btn" id="btnExportCSV" aria-haspopup="menu" aria-expanded="false" title="Export GFL / GFM Time-Domain CSV"><span data-i18n="export_csv">导出 GFL/GFM CSV</span> ▾</button>
+        <div class="dropdown-menu" id="csvExportMenu" role="menu">
+          <button class="dropdown-item" id="btnExportPairCSV" role="menuitem" data-i18n="export_csv_pair">导出 GFM + GFL 配对 CSV（TraceLab 对比）</button>
+          <button class="dropdown-item" id="btnExportGFMCSV" role="menuitem" data-i18n="export_csv_gfm">导出 GFM 时域仿真 CSV</button>
+          <button class="dropdown-item" id="btnExportGFLCSV" role="menuitem" data-i18n="export_csv_gfl">导出 GFL 时域仿真 CSV</button>
+          <button class="dropdown-item" id="btnExportTwinCSV" role="menuitem" data-i18n="export_csv_twin">导出合并双机 CSV（全通道）</button>
+          <div class="dropdown-sep"></div>
+          <a class="dropdown-item dropdown-link" href="https://hhxx6666.github.io/tracelab-csv/" target="_blank" rel="noopener noreferrer" role="menuitem" data-i18n="open_tracelab">在 TraceLab CSV 中定量对比 ↗</a>
+        </div>
+      </div>
       <button class="btn" id="btnExportJSON" title="Export Reproducible Case JSON" data-i18n="export_json">导出工况</button>
       <button class="btn" id="btnImportJSON" title="Import Case JSON" data-i18n="import_json">导入工况</button>
       <input type="file" id="fileImportJSON" accept=".json,application/json" style="display:none" />
@@ -2756,7 +2823,72 @@ input[type="range"]::-webkit-slider-thumb:hover {
       }
     }
 
-    exportCSV() {
+    _formatCsvNumber(val, digits) {
+      return Number.isFinite(val) ? val.toFixed(digits) : "";
+    }
+
+    _activeTriggerTime() {
+      const h = this.history;
+      if (!h.t.length || !this.eventMarkers.length) return null;
+      const tMin = h.t[0];
+      const tMax = h.t[h.t.length - 1];
+      for (let i = this.eventMarkers.length - 1; i >= 0; i--) {
+        const tm = this.eventMarkers[i].t;
+        if (tm >= tMin - 1e-9 && tm <= tMax + 1e-9) return tm;
+      }
+      return null;
+    }
+
+    /**
+     * Export a clean single-inverter time-domain CSV ("gfl" or "gfm") with
+     * identical column names and a 0->1 trigger_event marker so GFM (baseline)
+     * and GFL (candidate) files can be dropped directly into TraceLab CSV.
+     */
+    exportInverterCSV(mode) {
+      if (mode !== "gfl" && mode !== "gfm") {
+        throw new Error(`Unsupported CSV export mode: ${mode}`);
+      }
+      const h = this.history;
+      const sfx = mode === "gfl" ? "gfl" : "gfm";
+      const trigT = this._activeTriggerTime();
+      const lines = [
+        "time_s,freq_Hz,P_pu,Q_pu,Vp_pu,Ig_pu,delta_deg,trigger_event,va_pu,vb_pu,vc_pu,ia_pu,ib_pu,ic_pu",
+      ];
+      for (let i = 0; i < h.t.length; i++) {
+        const f = h[`f_${sfx}`][i];
+        const p = h[`p_${sfx}`][i];
+        const q = h[`q_${sfx}`][i];
+        const vp = h[`vp_${sfx}`][i];
+        const ig = h[`ig_${sfx}`][i];
+        const delta = h[`delta_${sfx}`][i];
+        if (!Number.isFinite(f) || !Number.isFinite(p) || !Number.isFinite(vp) || !Number.isFinite(ig)) {
+          continue;
+        }
+        const trig = trigT !== null && h.t[i] >= trigT - 1e-9 ? "1" : "0";
+        lines.push([
+          h.t[i].toFixed(4),
+          f.toFixed(4),
+          p.toFixed(4),
+          this._formatCsvNumber(q, 4),
+          vp.toFixed(4),
+          ig.toFixed(4),
+          this._formatCsvNumber(delta, 3),
+          trig,
+          this._formatCsvNumber(h[`va_${sfx}`][i], 4),
+          this._formatCsvNumber(h[`vb_${sfx}`][i], 4),
+          this._formatCsvNumber(h[`vc_${sfx}`][i], 4),
+          this._formatCsvNumber(h[`ia_${sfx}`][i], 4),
+          this._formatCsvNumber(h[`ib_${sfx}`][i], 4),
+          this._formatCsvNumber(h[`ic_${sfx}`][i], 4),
+        ].join(","));
+      }
+      return lines.join("\n") + "\n";
+    }
+
+    exportCSV(mode) {
+      if (mode === "gfl" || mode === "gfm") {
+        return this.exportInverterCSV(mode);
+      }
       const h = this.history;
       const lines = [
         "t_s,f_gfl_Hz,f_gfm_Hz,P_gfl_pu,P_gfm_pu,Q_gfl_pu,Q_gfm_pu,Vp_gfl_pu,Vp_gfm_pu,Ig_gfl_pu,Ig_gfm_pu,delta_gfl_deg,delta_gfm_deg",
@@ -2764,15 +2896,15 @@ input[type="range"]::-webkit-slider-thumb:hover {
       for (let i = 0; i < h.t.length; i++) {
         lines.push([
           h.t[i].toFixed(4),
-          h.f_gfl[i].toFixed(4), h.f_gfm[i].toFixed(4),
-          h.p_gfl[i].toFixed(4), h.p_gfm[i].toFixed(4),
-          h.q_gfl[i].toFixed(4), h.q_gfm[i].toFixed(4),
-          h.vp_gfl[i].toFixed(4), h.vp_gfm[i].toFixed(4),
-          h.ig_gfl[i].toFixed(4), h.ig_gfm[i].toFixed(4),
-          h.delta_gfl[i].toFixed(3), h.delta_gfm[i].toFixed(3),
+          this._formatCsvNumber(h.f_gfl[i], 4), this._formatCsvNumber(h.f_gfm[i], 4),
+          this._formatCsvNumber(h.p_gfl[i], 4), this._formatCsvNumber(h.p_gfm[i], 4),
+          this._formatCsvNumber(h.q_gfl[i], 4), this._formatCsvNumber(h.q_gfm[i], 4),
+          this._formatCsvNumber(h.vp_gfl[i], 4), this._formatCsvNumber(h.vp_gfm[i], 4),
+          this._formatCsvNumber(h.ig_gfl[i], 4), this._formatCsvNumber(h.ig_gfm[i], 4),
+          this._formatCsvNumber(h.delta_gfl[i], 3), this._formatCsvNumber(h.delta_gfm[i], 3),
         ].join(","));
       }
-      return lines.join("\n");
+      return lines.join("\n") + "\n";
     }
   }
 
@@ -4228,6 +4360,12 @@ input[type="range"]::-webkit-slider-thumb:hover {
       pause: "暂停",
       play: "运行",
       reset: "重置平衡",
+      export_csv: "导出 GFL/GFM CSV",
+      export_csv_pair: "导出 GFM + GFL 配对 CSV（TraceLab 对比）",
+      export_csv_gfm: "导出 GFM 时域仿真 CSV",
+      export_csv_gfl: "导出 GFL 时域仿真 CSV",
+      export_csv_twin: "导出合并双机 CSV（全通道）",
+      open_tracelab: "在 TraceLab CSV 中定量对比 ↗",
       export_json: "导出工况",
       import_json: "导入工况",
       theory_btn: "方程与适用域",
@@ -4278,6 +4416,12 @@ input[type="range"]::-webkit-slider-thumb:hover {
       pause: "Pause",
       play: "Run",
       reset: "Reset Eq",
+      export_csv: "GFL/GFM CSV",
+      export_csv_pair: "Export GFM + GFL Pair CSV (TraceLab)",
+      export_csv_gfm: "Export GFM Time-Domain CSV",
+      export_csv_gfl: "Export GFL Time-Domain CSV",
+      export_csv_twin: "Export Combined Twin CSV",
+      open_tracelab: "Compare in TraceLab CSV ↗",
       export_json: "Export Case",
       import_json: "Import Case",
       theory_btn: "Model & Scope",
@@ -4577,7 +4721,9 @@ input[type="range"]::-webkit-slider-thumb:hover {
     const el = $(containerId);
     el.querySelectorAll("button").forEach((btn) => {
       btn.addEventListener("click", () => {
-        el.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
+        el.querySelectorAll("button").forEach((b) => {
+          b.classList.remove("active");
+        });
         btn.classList.add("active");
         onChange(btn.getAttribute("data-val"));
       });
@@ -4726,16 +4872,82 @@ input[type="range"]::-webkit-slider-thumb:hover {
     scheduleSmallSignalAnalysis(true);
   });
 
-  // CSV Export
-  $("btnExportCSV").addEventListener("click", () => {
-    const csv = sim.exportCSV();
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  // CSV Export (GFL / GFM paired for TraceLab CSV, individual, or combined twin)
+  function triggerCsvDownload(csvText, filename) {
+    const blob = new Blob([csvText], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `weak_grid_lab_SCR${sim.grid.scr.toFixed(2)}_t${sim.t.toFixed(1)}s.csv`;
+    a.download = filename;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function closeCsvMenu() {
+    const menu = $("csvExportMenu");
+    if (menu) menu.classList.remove("open");
+    const btn = $("btnExportCSV");
+    if (btn) btn.setAttribute("aria-expanded", "false");
+  }
+
+  function csvTagSuffix() {
+    return `SCR${sim.grid.scr.toFixed(2)}_t${sim.t.toFixed(1)}s`;
+  }
+
+  $("btnExportCSV").addEventListener("click", (e) => {
+    e.stopPropagation();
+    const menu = $("csvExportMenu");
+    const nextOpen = !menu.classList.contains("open");
+    menu.classList.toggle("open", nextOpen);
+    $("btnExportCSV").setAttribute("aria-expanded", nextOpen ? "true" : "false");
+  });
+
+  $("btnExportGFMCSV").addEventListener("click", () => {
+    triggerCsvDownload(
+      sim.exportInverterCSV("gfm"),
+      `weak_grid_gfm_${sim.gfm.variant}_${csvTagSuffix()}.csv`
+    );
+    closeCsvMenu();
+  });
+
+  $("btnExportGFLCSV").addEventListener("click", () => {
+    triggerCsvDownload(
+      sim.exportInverterCSV("gfl"),
+      `weak_grid_gfl_${csvTagSuffix()}.csv`
+    );
+    closeCsvMenu();
+  });
+
+  $("btnExportPairCSV").addEventListener("click", () => {
+    const suffix = csvTagSuffix();
+    triggerCsvDownload(
+      sim.exportInverterCSV("gfm"),
+      `weak_grid_gfm_${sim.gfm.variant}_${suffix}.csv`
+    );
+    setTimeout(() => {
+      triggerCsvDownload(
+        sim.exportInverterCSV("gfl"),
+        `weak_grid_gfl_${suffix}.csv`
+      );
+    }, 250);
+    closeCsvMenu();
+  });
+
+  $("btnExportTwinCSV").addEventListener("click", () => {
+    triggerCsvDownload(
+      sim.exportCSV(),
+      `weak_grid_lab_${csvTagSuffix()}.csv`
+    );
+    closeCsvMenu();
+  });
+
+  document.addEventListener("click", (e) => {
+    const wrap = $("csvExportDropdown");
+    if (wrap && !wrap.contains(e.target)) closeCsvMenu();
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeCsvMenu();
   });
 
   // Reproducible Case JSON Export / Import (weak-grid-lab/case/v1)

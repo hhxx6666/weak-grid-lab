@@ -12,7 +12,7 @@ Small-Signal Stability Analysis Engine:
 from __future__ import annotations
 
 import math
-from typing import Dict, List, Tuple
+
 import numpy as np
 
 from .models import GFLParams, GFMParams, GridParams
@@ -45,7 +45,7 @@ def _open_pcc_subsystem_gfl(
     v_p: np.ndarray,
     grid: GridParams,
     p: GFLParams,
-) -> Tuple[np.ndarray, np.ndarray]:
+) -> tuple[np.ndarray, np.ndarray]:
     """
     Open-PCC Inverter+LC Filter subsystem for GFL.
     x_sub excludes (i_gD, i_gQ) -> 13 states:
@@ -88,7 +88,7 @@ def _open_pcc_subsystem_gfm(
     v_p: np.ndarray,
     grid: GridParams,
     p: GFMParams,
-) -> Tuple[np.ndarray, np.ndarray]:
+) -> tuple[np.ndarray, np.ndarray]:
     """
     Open-PCC Inverter+LC Filter subsystem for GFM ('vsg_va' = 12 states, 'droop_dvc' = 9 states).
     """
@@ -155,7 +155,7 @@ def linearize_open_pcc(
     grid: GridParams,
     params,
     x0: np.ndarray,
-) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, float]:
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, float]:
     """
     Linearize open-PCC inverter+filter subsystem around equilibrium x0.
     Returns (A, B, C, D, theta_p0) where:
@@ -207,8 +207,8 @@ def linearize_open_pcc(
 
 def compute_participation_factors(
     A_cl: np.ndarray,
-    state_names: List[str],
-) -> Tuple[np.ndarray, np.ndarray]:
+    state_names: list[str],
+) -> tuple[np.ndarray, np.ndarray]:
     """
     Compute sorted eigenvalues and normalized modal participation matrix P[k, i],
     where P[k, i] = |V[k, i] * W[i, k]| / sum_m |V[m, i] * W[i, m]|
@@ -237,7 +237,7 @@ def analyze_small_signal(
     params,
     freqs_hz: np.ndarray | None = None,
     eigenvalues_only: bool = False,
-) -> Dict:
+) -> dict:
     """
     Perform complete small-signal stability analysis for GFL or GFM:
     - Equilibrium & closed-loop eigenvalues + modal participation factors

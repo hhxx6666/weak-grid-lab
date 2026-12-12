@@ -10,7 +10,7 @@ import json
 from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple
+from typing import Any
 
 from .models import DisturbanceEvent, GFLParams, GFMParams, GridParams
 
@@ -21,13 +21,13 @@ def dump_case_dict(
     grid: GridParams,
     gfl: GFLParams,
     gfm: GFMParams,
-    event: Optional[DisturbanceEvent] = None,
+    event: DisturbanceEvent | None = None,
     *,
     dt: float = 1e-4,
     view_mode: str = "twin",
     preset: str = "custom",
     notes: str = "",
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     return {
         "schema": CASE_SCHEMA,
         "metadata": {
@@ -47,14 +47,14 @@ def dump_case_dict(
     }
 
 
-def _filter_fields(cls, data: Dict[str, Any]):
+def _filter_fields(cls, data: dict[str, Any]):
     valid = {f.name for f in cls.__dataclass_fields__.values()}
     return cls(**{k: v for k, v in data.items() if k in valid})
 
 
 def load_case_dict(
-    payload: Dict[str, Any],
-) -> Tuple[GridParams, GFLParams, GFMParams, DisturbanceEvent, Dict[str, Any]]:
+    payload: dict[str, Any],
+) -> tuple[GridParams, GFLParams, GFMParams, DisturbanceEvent, dict[str, Any]]:
     schema = payload.get("schema", "")
     if schema and not schema.startswith("weak-grid-lab/case/"):
         raise ValueError(f"Unsupported case schema: {schema}")
@@ -69,7 +69,7 @@ def load_case_dict(
     return grid, gfl, gfm, event, solver_meta
 
 
-def save_case_file(path: str | Path, payload: Dict[str, Any]) -> Path:
+def save_case_file(path: str | Path, payload: dict[str, Any]) -> Path:
     p = Path(path)
     p.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
     return p
@@ -77,6 +77,6 @@ def save_case_file(path: str | Path, payload: Dict[str, Any]) -> Path:
 
 def load_case_file(
     path: str | Path,
-) -> Tuple[GridParams, GFLParams, GFMParams, DisturbanceEvent, Dict[str, Any]]:
+) -> tuple[GridParams, GFLParams, GFMParams, DisturbanceEvent, dict[str, Any]]:
     payload = json.loads(Path(path).read_text(encoding="utf-8"))
     return load_case_dict(payload)

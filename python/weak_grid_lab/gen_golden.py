@@ -9,7 +9,6 @@ from __future__ import annotations
 import json
 from dataclasses import asdict, replace
 from pathlib import Path
-from typing import Dict, List
 
 from .analysis import analyze_small_signal
 from .presets import PRESETS
@@ -20,7 +19,7 @@ def generate_golden(out_path: Path | None = None) -> Path:
         out_path = Path(__file__).resolve().parents[2] / "web" / "tests" / "golden_reference.js"
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
-    cases: List[Dict] = []
+    cases: list[dict] = []
     for key, pr in PRESETS.items():
         gfm_dvc = replace(pr.gfm, variant="droop_dvc")
         for arch, mode, params in (

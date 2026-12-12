@@ -1333,7 +1333,72 @@
       }
     }
 
-    exportCSV() {
+    _formatCsvNumber(val, digits) {
+      return Number.isFinite(val) ? val.toFixed(digits) : "";
+    }
+
+    _activeTriggerTime() {
+      const h = this.history;
+      if (!h.t.length || !this.eventMarkers.length) return null;
+      const tMin = h.t[0];
+      const tMax = h.t[h.t.length - 1];
+      for (let i = this.eventMarkers.length - 1; i >= 0; i--) {
+        const tm = this.eventMarkers[i].t;
+        if (tm >= tMin - 1e-9 && tm <= tMax + 1e-9) return tm;
+      }
+      return null;
+    }
+
+    /**
+     * Export a clean single-inverter time-domain CSV ("gfl" or "gfm") with
+     * identical column names and a 0->1 trigger_event marker so GFM (baseline)
+     * and GFL (candidate) files can be dropped directly into TraceLab CSV.
+     */
+    exportInverterCSV(mode) {
+      if (mode !== "gfl" && mode !== "gfm") {
+        throw new Error(`Unsupported CSV export mode: ${mode}`);
+      }
+      const h = this.history;
+      const sfx = mode === "gfl" ? "gfl" : "gfm";
+      const trigT = this._activeTriggerTime();
+      const lines = [
+        "time_s,freq_Hz,P_pu,Q_pu,Vp_pu,Ig_pu,delta_deg,trigger_event,va_pu,vb_pu,vc_pu,ia_pu,ib_pu,ic_pu",
+      ];
+      for (let i = 0; i < h.t.length; i++) {
+        const f = h[`f_${sfx}`][i];
+        const p = h[`p_${sfx}`][i];
+        const q = h[`q_${sfx}`][i];
+        const vp = h[`vp_${sfx}`][i];
+        const ig = h[`ig_${sfx}`][i];
+        const delta = h[`delta_${sfx}`][i];
+        if (!Number.isFinite(f) || !Number.isFinite(p) || !Number.isFinite(vp) || !Number.isFinite(ig)) {
+          continue;
+        }
+        const trig = trigT !== null && h.t[i] >= trigT - 1e-9 ? "1" : "0";
+        lines.push([
+          h.t[i].toFixed(4),
+          f.toFixed(4),
+          p.toFixed(4),
+          this._formatCsvNumber(q, 4),
+          vp.toFixed(4),
+          ig.toFixed(4),
+          this._formatCsvNumber(delta, 3),
+          trig,
+          this._formatCsvNumber(h[`va_${sfx}`][i], 4),
+          this._formatCsvNumber(h[`vb_${sfx}`][i], 4),
+          this._formatCsvNumber(h[`vc_${sfx}`][i], 4),
+          this._formatCsvNumber(h[`ia_${sfx}`][i], 4),
+          this._formatCsvNumber(h[`ib_${sfx}`][i], 4),
+          this._formatCsvNumber(h[`ic_${sfx}`][i], 4),
+        ].join(","));
+      }
+      return lines.join("\n") + "\n";
+    }
+
+    exportCSV(mode) {
+      if (mode === "gfl" || mode === "gfm") {
+        return this.exportInverterCSV(mode);
+      }
       const h = this.history;
       const lines = [
         "t_s,f_gfl_Hz,f_gfm_Hz,P_gfl_pu,P_gfm_pu,Q_gfl_pu,Q_gfm_pu,Vp_gfl_pu,Vp_gfm_pu,Ig_gfl_pu,Ig_gfm_pu,delta_gfl_deg,delta_gfm_deg",
@@ -1341,15 +1406,15 @@
       for (let i = 0; i < h.t.length; i++) {
         lines.push([
           h.t[i].toFixed(4),
-          h.f_gfl[i].toFixed(4), h.f_gfm[i].toFixed(4),
-          h.p_gfl[i].toFixed(4), h.p_gfm[i].toFixed(4),
-          h.q_gfl[i].toFixed(4), h.q_gfm[i].toFixed(4),
-          h.vp_gfl[i].toFixed(4), h.vp_gfm[i].toFixed(4),
-          h.ig_gfl[i].toFixed(4), h.ig_gfm[i].toFixed(4),
-          h.delta_gfl[i].toFixed(3), h.delta_gfm[i].toFixed(3),
+          this._formatCsvNumber(h.f_gfl[i], 4), this._formatCsvNumber(h.f_gfm[i], 4),
+          this._formatCsvNumber(h.p_gfl[i], 4), this._formatCsvNumber(h.p_gfm[i], 4),
+          this._formatCsvNumber(h.q_gfl[i], 4), this._formatCsvNumber(h.q_gfm[i], 4),
+          this._formatCsvNumber(h.vp_gfl[i], 4), this._formatCsvNumber(h.vp_gfm[i], 4),
+          this._formatCsvNumber(h.ig_gfl[i], 4), this._formatCsvNumber(h.ig_gfm[i], 4),
+          this._formatCsvNumber(h.delta_gfl[i], 3), this._formatCsvNumber(h.delta_gfm[i], 3),
         ].join(","));
       }
-      return lines.join("\n");
+      return lines.join("\n") + "\n";
     }
   }
 

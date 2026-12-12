@@ -2,6 +2,10 @@
 
 [English](README.md) | 简体中文
 
+> **在线交互式实验室（GitHub Pages）：** **[https://hhxx6666.github.io/weak-grid-lab/](https://hhxx6666.github.io/weak-grid-lab/)** — 免安装，浏览器内直接运行 10 kHz RK4 实时仿真。
+>
+> **单文件离线版：** 可在 [GitHub Releases](https://github.com/hhxx6666/weak-grid-lab/releases) 下载 `weak-grid-lab-standalone.html`（或直接双击仓库内的 [`dist/weak-grid-lab-standalone.html`](dist/weak-grid-lab-standalone.html)）离线运行。
+
 一个轻量级、零外部依赖、开源的 Web + Python 电力电子稳定性仿真实验室。在浏览器中以 **10 kHz（步长 100 µs）RK4 电磁暂态步长** 实时探索弱电网次同步振荡（SSO）、虚拟惯量、低电压穿越（LVRT）、广义阻抗奈奎斯特判据、模态参与因子与二维稳定域相图，并附带与公开 IEEE 经典文献解析公式的交叉校验。
 
 ![Web 交互式仿真实验室界面](docs/ui_dashboard.png)
@@ -20,6 +24,8 @@
    - 浏览器端通过复位移反迭代实时求解左右特征向量，计算归一化参与因子 $p_{ki} = \frac{|V_{ki} W_{ik}|}{\sum_m |V_{mi} W_{im}|}$，在 s 平面极点图右侧以条形图直观呈现主导物理状态（如 `PLL 相角 δ_pll`、`d轴电流积分 x_id`、`VSG 功角 δ_vsg` 等）。
 4. **可复现工况文件导出/导入（`weak-grid-lab/case/v1`）**：
    - 一键将全部电网/控制器参数、GFM 架构、求解器设置与注入扰动导出为单个 JSON（见示例 [weak_grid_pll_sso.json](examples/weak_grid_pll_sso.json)），可在浏览器导入复现，也可通过 Python CLI（`run-case`）无偏差复现。
+5. **一键导出 GFL / GFM 时域仿真 CSV（原生联动 TraceLab CSV）**：
+   - 一键导出列名完全对齐的 `GFM`（基准）与 `GFL`（待测）时域波形 CSV（含 `time_s`、`freq_Hz`、`P_pu`、`Q_pu`、`Vp_pu`、`Ig_pu`、`delta_deg`、`va..ic` 以及在扰动注入时刻自动跳变 `0 -> 1` 的 `trigger_event` 列），直接拖入 **[TraceLab CSV](https://hhxx6666.github.io/tracelab-csv/)** 即可自动触发对齐并输出定量超差分析报告。
 
 ## 外部文献基准校验与精度审计
 
@@ -65,17 +71,23 @@
 
 ## 快速开始
 
-### 1. 零依赖离线直接打开
+### 1. 免安装直接体验（在线或单文件离线）
 
-在文件资源管理器中直接双击 [`dist/weak-grid-lab-standalone.html`](dist/weak-grid-lab-standalone.html) 即可用浏览器运行完整实验室。
+- **在线打开（GitHub Pages）：** 直接访问 **[https://hhxx6666.github.io/weak-grid-lab/](https://hhxx6666.github.io/weak-grid-lab/)**。
+- **零依赖离线打开：** 双击 [`dist/weak-grid-lab-standalone.html`](dist/weak-grid-lab-standalone.html)（或在 [GitHub Releases](https://github.com/hhxx6666/weak-grid-lab/releases) 下载附件）即可运行完整实验室。
+- **联动 TraceLab CSV 定量对比：** 点击顶部栏 **导出 GFL/GFM CSV ▾ → 导出 GFM + GFL 配对 CSV**，随后直接拖入 **[TraceLab CSV](https://hhxx6666.github.io/tracelab-csv/)**（自动识别 `time_s` 时间列与 `trigger_event` 触发沿）。
 
 ### 2. 自动化测试（Python + 浏览器/Node JS）、外部基准与工况复现
 
 ```bash
-# 1) Python 物理、双构网架构、参与因子、外部基准与 JSON 回归测试（10 项）
+# 0) 可选：以可编辑模式安装，直接启用 `weak-grid-lab` CLI 命令
+python -m pip install -e .
+weak-grid-lab --version
+
+# 1) Python 物理、双构网架构、参与因子、外部基准、CLI 与 JSON 回归测试（11 项）
 python -m unittest discover -s python/tests -v
 
-# 2) 浏览器/Node JavaScript 引擎测试（23 项：18 组 Python-JS 金标对差、LVRT 警告横幅触发、惯量响应、相图与 JSON）
+# 2) 浏览器/Node JavaScript 引擎测试（24 项：18 组 Python-JS 金标对差、LVRT 警告横幅触发、惯量响应、相图、JSON 与 CSV 导出）
 node web/tests/test_web_engine.js
 # 或直接在浏览器打开 web/tests/runner.html 运行同一套测试！
 
@@ -85,8 +97,9 @@ PYTHONPATH=python python -m weak_grid_lab.cli benchmark
 # 4) 在 Python 中直接复现浏览器导出的工况 JSON
 PYTHONPATH=python python -m weak_grid_lab.cli run-case examples/weak_grid_pll_sso.json
 
-# 5) 重新打包单文件离线 HTML
+# 5) 重新打包并校验单文件离线 HTML
 PYTHONPATH=python python -m weak_grid_lab.bundle
+PYTHONPATH=python python -m weak_grid_lab.bundle --check
 ```
 
 仓库内置 GitHub Actions 持续集成工作流（`.github/workflows/ci.yml`：同步运行 Python 测试、外部基准、Node JS 测试与单文件构建校验）与 GitHub Pages 自动部署工作流（`.github/workflows/pages.yml`）。版本记录见 [CHANGELOG.md](CHANGELOG.md)。

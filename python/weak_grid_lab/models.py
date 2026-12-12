@@ -16,9 +16,7 @@ Convention:
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Tuple
-import numpy as np
+from dataclasses import dataclass
 
 
 @dataclass
@@ -119,8 +117,8 @@ class DisturbanceEvent:
 def grid_inputs_at_time(
     t: float,
     grid: GridParams,
-    event: Optional[DisturbanceEvent],
-) -> Tuple[float, float, float, float, float, float]:
+    event: DisturbanceEvent | None,
+) -> tuple[float, float, float, float, float, float]:
     """
     Evaluate grid boundary conditions at time t:
     Returns (v_gD, v_gQ, v_g_mag, theta_g, df_g_hz, scr_eff, dp_ref).
@@ -161,7 +159,7 @@ def grid_inputs_at_time(
     return v_gD, v_gQ, v_g, theta_g, df_g, scr_eff, dp_ref
 
 
-def saturate_vector(x: float, y: float, limit: float) -> Tuple[float, float, bool]:
+def saturate_vector(x: float, y: float, limit: float) -> tuple[float, float, bool]:
     """Circular magnitude limiter preserving vector angle."""
     mag = math.hypot(x, y)
     if mag > limit and mag > 1e-12:
@@ -170,14 +168,14 @@ def saturate_vector(x: float, y: float, limit: float) -> Tuple[float, float, boo
     return x, y, False
 
 
-def dq_from_DQ(xD: float, xQ: float, delta: float) -> Tuple[float, float]:
+def dq_from_DQ(xD: float, xQ: float, delta: float) -> tuple[float, float]:
     """Park transform from global D-Q frame to local d-q frame at angle delta."""
     c = math.cos(delta)
     s = math.sin(delta)
     return xD * c + xQ * s, -xD * s + xQ * c
 
 
-def DQ_from_dq(xd: float, xq: float, delta: float) -> Tuple[float, float]:
+def DQ_from_dq(xd: float, xq: float, delta: float) -> tuple[float, float]:
     """Inverse Park transform from local d-q frame at angle delta to global D-Q frame."""
     c = math.cos(delta)
     s = math.sin(delta)

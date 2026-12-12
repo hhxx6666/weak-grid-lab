@@ -1,0 +1,2 @@
+# Mark generated single-file offline bundle so it does not skew language stats or PR diffs
+dist/weak-grid-lab-standalone.html linguist-generated=true

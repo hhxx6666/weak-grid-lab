@@ -5,7 +5,6 @@ Curated engineering presets highlighting key weak-grid & GFM/VSG stability pheno
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict
 
 from .models import DisturbanceEvent, GFLParams, GFMParams, GridParams
 
@@ -23,7 +22,7 @@ class LabPreset:
     event: DisturbanceEvent
 
 
-PRESETS: Dict[str, LabPreset] = {
+PRESETS: dict[str, LabPreset] = {
     "strong_baseline": LabPreset(
         key="strong_baseline",
         name_zh="1. 强电网基准 (SCR=8)",

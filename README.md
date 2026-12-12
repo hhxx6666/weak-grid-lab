@@ -4,6 +4,10 @@
 
 [简体中文](README.zh-CN.md) | English
 
+> **Live Online Laboratory (GitHub Pages):** **[https://hhxx6666.github.io/weak-grid-lab/](https://hhxx6666.github.io/weak-grid-lab/)** — zero installation, runs at 10 kHz RK4 directly in your browser.
+>
+> **Offline Single-File Release:** Download `weak-grid-lab-standalone.html` from [GitHub Releases](https://github.com/hhxx6666/weak-grid-lab/releases) (or double-click [`dist/weak-grid-lab-standalone.html`](dist/weak-grid-lab-standalone.html)) to run completely offline.
+
 A lightweight, zero-dependency, open-source Web & Python laboratory for exploring weak-grid sub-synchronous oscillations (SSO), synthetic inertia, low-voltage ride-through (LVRT), small-signal impedance stability, modal participation factors, and 2D stability phase diagrams — running in your browser at 10 kHz RK4 (`dt = 100 µs`) and cross-verified against published analytical literature benchmarks.
 
 ![Web Lab Interactive Workbench](docs/ui_dashboard.png)
@@ -22,6 +26,8 @@ A lightweight, zero-dependency, open-source Web & Python laboratory for explorin
   - Computes normalized left/right eigenvector participation factors $p_{ki} = \frac{|V_{ki} W_{ik}|}{\sum_m |V_{mi} W_{im}|}$ directly in the browser via complex shifted inverse iteration (and via `np.linalg.eig` in Python), displayed as live bar charts beside the s-plane pole map.
 - **Reproducible Case JSON (`weak-grid-lab/case/v1`)**:
   - Export/import any operating point + disturbance + GFM variant as a single JSON file ([example](examples/weak_grid_pll_sso.json)), reproducible identically in both the browser UI and Python CLI (`python -m weak_grid_lab.cli run-case`).
+- **One-Click GFL / GFM Time-Domain CSV Export (Ready for TraceLab CSV)**:
+  - Export paired `GFM` (baseline) and `GFL` (candidate) 10 kHz RK4 time-domain traces with identical column headers (`time_s`, `freq_Hz`, `P_pu`, `Q_pu`, `Vp_pu`, `Ig_pu`, `delta_deg`, `va..ic`) and an automatic `0 -> 1` `trigger_event` marker at disturbance injection — drop both files directly into **[TraceLab CSV](https://hhxx6666.github.io/tracelab-csv/)** for quantitative deviation and out-of-tolerance window analysis.
 
 ## External Literature Benchmarks & Precision Audit
 
@@ -67,18 +73,24 @@ Also printed in Section 4 of `cli benchmark`: across all 6 presets, both `vsg_va
 
 ## Quick Start
 
-### 1. Instant Offline Browser Launch (Zero Dependencies)
+### 1. Instant Browser Launch (Online or Zero-Dependency Offline)
 
-Double-click [`dist/weak-grid-lab-standalone.html`](dist/weak-grid-lab-standalone.html) in Chrome / Edge / Firefox — no server or internet required.
+- **Online (GitHub Pages):** Open **[https://hhxx6666.github.io/weak-grid-lab/](https://hhxx6666.github.io/weak-grid-lab/)** directly in any modern browser.
+- **Offline Single-File:** Double-click [`dist/weak-grid-lab-standalone.html`](dist/weak-grid-lab-standalone.html) (or download it from [GitHub Releases](https://github.com/hhxx6666/weak-grid-lab/releases)) — no server or internet required.
+- **Quantitative GFL vs. GFM Waveform Diff:** Click **GFL/GFM CSV ▾ → Export GFM + GFL Pair CSV**, then drop both CSVs into **[TraceLab CSV](https://hhxx6666.github.io/tracelab-csv/)** (`time_s` and `trigger_event` are detected automatically).
 
 ### 2. Automated Verification (Python + Browser/Node JS) & Benchmarks
 
 ```bash
-# 1) Python physics, dual-GFM, participation, benchmark & JSON roundtrip tests (10 tests)
+# 0) Optional editable install to expose the `weak-grid-lab` CLI command
+python -m pip install -e .
+weak-grid-lab --version
+
+# 1) Python physics, dual-GFM, participation, benchmark, CLI & JSON roundtrip tests (11 tests)
 python -m unittest discover -s python/tests -v
 
-# 2) Browser/Node JavaScript engine tests (23 tests: 18-point Python-vs-JS golden check,
-#    LVRT warning-banner trigger flags, synthetic inertia, 2D heatmap & JSON roundtrip)
+# 2) Browser/Node JavaScript engine tests (24 tests: 18-point Python-vs-JS golden check,
+#    LVRT warning-banner trigger flags, synthetic inertia, 2D heatmap, JSON & CSV export)
 node web/tests/test_web_engine.js
 # Or open web/tests/runner.html directly in any browser!
 
@@ -88,8 +100,9 @@ PYTHONPATH=python python -m weak_grid_lab.cli benchmark
 # 4) Reproduce a browser-exported Case JSON directly in Python
 PYTHONPATH=python python -m weak_grid_lab.cli run-case examples/weak_grid_pll_sso.json
 
-# 5) Rebuild the single-file offline HTML bundle from web/
+# 5) Rebuild and verify the single-file offline HTML bundle from web/
 PYTHONPATH=python python -m weak_grid_lab.bundle
+PYTHONPATH=python python -m weak_grid_lab.bundle --check
 ```
 
 GitHub Actions workflows are included for automated Python + Node.js CI (`.github/workflows/ci.yml`) and automatic GitHub Pages deployment of `web/` (`.github/workflows/pages.yml`). See [CHANGELOG.md](CHANGELOG.md) for release notes.

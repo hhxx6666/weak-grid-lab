@@ -36,7 +36,17 @@
 
       <div class="sim-clock" id="simClock">t = 0.00 s</div>
 
-      <button class="btn" id="btnExportCSV" title="Export Oscilloscope Data">CSV</button>
+      <div class="dropdown" id="csvExportDropdown">
+        <button class="btn" id="btnExportCSV" aria-haspopup="menu" aria-expanded="false" title="Export GFL / GFM Time-Domain CSV"><span data-i18n="export_csv">导出 GFL/GFM CSV</span> ▾</button>
+        <div class="dropdown-menu" id="csvExportMenu" role="menu">
+          <button class="dropdown-item" id="btnExportPairCSV" role="menuitem" data-i18n="export_csv_pair">导出 GFM + GFL 配对 CSV（TraceLab 对比）</button>
+          <button class="dropdown-item" id="btnExportGFMCSV" role="menuitem" data-i18n="export_csv_gfm">导出 GFM 时域仿真 CSV</button>
+          <button class="dropdown-item" id="btnExportGFLCSV" role="menuitem" data-i18n="export_csv_gfl">导出 GFL 时域仿真 CSV</button>
+          <button class="dropdown-item" id="btnExportTwinCSV" role="menuitem" data-i18n="export_csv_twin">导出合并双机 CSV（全通道）</button>
+          <div class="dropdown-sep"></div>
+          <a class="dropdown-item dropdown-link" href="https://hhxx6666.github.io/tracelab-csv/" target="_blank" rel="noopener noreferrer" role="menuitem" data-i18n="open_tracelab">在 TraceLab CSV 中定量对比 ↗</a>
+        </div>
+      </div>
       <button class="btn" id="btnExportJSON" title="Export Reproducible Case JSON" data-i18n="export_json">导出工况</button>
       <button class="btn" id="btnImportJSON" title="Import Case JSON" data-i18n="import_json">导入工况</button>
       <input type="file" id="fileImportJSON" accept=".json,application/json" style="display:none" />
