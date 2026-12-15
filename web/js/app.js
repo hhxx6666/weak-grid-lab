@@ -24,6 +24,7 @@
       export_csv_gfl: "导出 GFL 时域仿真 CSV",
       export_csv_twin: "导出合并双机 CSV（全通道）",
       open_tracelab: "在 TraceLab CSV 中定量对比 ↗",
+      export_no_trigger_hint: "提示：当前窗口无扰动事件，在 TraceLab 中请选「首个采样点 / First sample」对齐，或先触发一次扰动再导出。",
       export_json: "导出工况",
       import_json: "导入工况",
       theory_btn: "方程与适用域",
@@ -80,6 +81,7 @@
       export_csv_gfl: "Export GFL Time-Domain CSV",
       export_csv_twin: "Export Combined Twin CSV",
       open_tracelab: "Compare in TraceLab CSV ↗",
+      export_no_trigger_hint: "Note: No disturbance edge in the current window — select \"First sample\" alignment in TraceLab CSV, or inject a disturbance before exporting.",
       export_json: "Export Case",
       import_json: "Import Case",
       theory_btn: "Model & Scope",
@@ -159,6 +161,10 @@
       if (dict[k]) el.textContent = dict[k];
     });
     $("btnLang").textContent = state.lang === "zh" ? "EN" : "中文";
+    const noticeBanner = $("exportNoticeBanner");
+    if (noticeBanner && noticeBanner.classList.contains("active")) {
+      $("exportNoticeText").textContent = dict.export_no_trigger_hint;
+    }
     updatePlayPauseButton();
     populatePresets(true);
   }
@@ -552,6 +558,27 @@
     return `SCR${sim.grid.scr.toFixed(2)}_t${sim.t.toFixed(1)}s`;
   }
 
+  let noticeTimer = null;
+  function showNoTriggerNoticeIfNeeded() {
+    const banner = $("exportNoticeBanner");
+    if (!banner) return;
+    if (sim.hasExportTriggerEdge()) {
+      banner.classList.remove("active");
+      return;
+    }
+    $("exportNoticeText").textContent = I18N[state.lang].export_no_trigger_hint;
+    banner.classList.add("active");
+    if (noticeTimer) clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => banner.classList.remove("active"), 9000);
+  }
+
+  if ($("btnCloseNotice")) {
+    $("btnCloseNotice").addEventListener("click", () => {
+      $("exportNoticeBanner").classList.remove("active");
+      if (noticeTimer) clearTimeout(noticeTimer);
+    });
+  }
+
   $("btnExportCSV").addEventListener("click", (e) => {
     e.stopPropagation();
     const menu = $("csvExportMenu");
@@ -561,6 +588,7 @@
   });
 
   $("btnExportGFMCSV").addEventListener("click", () => {
+    showNoTriggerNoticeIfNeeded();
     triggerCsvDownload(
       sim.exportInverterCSV("gfm"),
       `weak_grid_gfm_${sim.gfm.variant}_${csvTagSuffix()}.csv`
@@ -569,6 +597,7 @@
   });
 
   $("btnExportGFLCSV").addEventListener("click", () => {
+    showNoTriggerNoticeIfNeeded();
     triggerCsvDownload(
       sim.exportInverterCSV("gfl"),
       `weak_grid_gfl_${csvTagSuffix()}.csv`
@@ -577,6 +606,7 @@
   });
 
   $("btnExportPairCSV").addEventListener("click", () => {
+    showNoTriggerNoticeIfNeeded();
     const suffix = csvTagSuffix();
     triggerCsvDownload(
       sim.exportInverterCSV("gfm"),

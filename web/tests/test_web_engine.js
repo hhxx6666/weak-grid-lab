@@ -207,7 +207,24 @@
       assert(twinLines[0].startsWith("t_s,f_gfl_Hz,f_gfm_Hz,"), "Combined twin CSV header must remain backwards-compatible");
 
       const triggers = gfmLines.slice(1).map((line) => Number(line.split(",")[7]));
+      assert(sim.hasExportTriggerEdge(), "in-window disturbance must produce an active trigger edge");
       assert(triggers[0] === 0 && triggers[triggers.length - 1] === 1, "trigger_event must transition 0 -> 1 at disturbance");
+
+      // Boundary checks: no disturbance or disturbance right at tMin must NOT emit a false all-1 trigger
+      const calm = new P.TwinLabSimulator(
+        Object.assign(P.defaultGrid(), pr.grid),
+        Object.assign(P.defaultGFL(), pr.gfl),
+        Object.assign(P.defaultGFM(), pr.gfm)
+      );
+      calm.stepDuration(0.10);
+      assert(!calm.hasExportTriggerEdge(), "calm window without events must report no export trigger edge");
+      const calmTriggers = calm.exportInverterCSV("gfm").trim().split("\n").slice(1).map((l) => Number(l.split(",")[7]));
+      assert(calmTriggers.every((v) => v === 0), "calm export trigger_event column must be all 0");
+
+      calm.eventMarkers.push({ t: calm.history.t[0], kind: "boundary_at_tmin" });
+      assert(!calm.hasExportTriggerEdge(), "event exactly at tMin has no preceding 0 sample and must not count as a rising edge");
+      const boundaryTriggers = calm.exportInverterCSV("gfm").trim().split("\n").slice(1).map((l) => Number(l.split(",")[7]));
+      assert(boundaryTriggers.every((v) => v === 0), "boundary event at tMin must not produce an all-1 trigger column");
 
       let threw = false;
       try {

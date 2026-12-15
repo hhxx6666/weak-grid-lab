@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "weak-grid-lab"
-version = "0.2.0"
+version = "0.2.1"
 description = "Interactive Weak Grid & Grid-Forming (GFM/VSG) vs Grid-Following (GFL) Instability Laboratory"
 readme = "README.md"
 license = {text = "MIT"}

@@ -1339,14 +1339,18 @@
 
     _activeTriggerTime() {
       const h = this.history;
-      if (!h.t.length || !this.eventMarkers.length) return null;
+      if (h.t.length < 2 || !this.eventMarkers.length) return null;
       const tMin = h.t[0];
       const tMax = h.t[h.t.length - 1];
       for (let i = this.eventMarkers.length - 1; i >= 0; i--) {
         const tm = this.eventMarkers[i].t;
-        if (tm >= tMin - 1e-9 && tm <= tMax + 1e-9) return tm;
+        if (tm > tMin + 1e-9 && tm <= tMax + 1e-9) return tm;
       }
       return null;
+    }
+
+    hasExportTriggerEdge() {
+      return this._activeTriggerTime() !== null;
     }
 
     /**

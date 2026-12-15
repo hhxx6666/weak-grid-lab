@@ -160,6 +160,39 @@ html, body {
   background: var(--border);
 }
 
+.notice-banner {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 12px;
+  border-radius: 7px;
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  background: rgba(14, 116, 144, 0.18);
+  color: #bae6fd;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.notice-banner.active {
+  display: flex;
+}
+
+.notice-close {
+  background: transparent;
+  border: none;
+  color: #7dd3fc;
+  cursor: pointer;
+  font-size: 12px;
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+
+.notice-close:hover {
+  background: rgba(56, 189, 248, 0.16);
+  color: #f0f9ff;
+}
+
 .segmented {
   display: inline-flex;
   background: var(--bg-root);
@@ -894,6 +927,12 @@ input[type="range"]::-webkit-slider-thumb:hover {
       <div class="warning-banner" id="largeSignalBanner" role="alert">
         <span id="largeSignalText">⚠ 当前处于 LVRT / 限幅大信号暂态：小信号阻抗判据（GNC / Bode）与 s 平面特征值在此期间不成立，请以时域示波器与相轨迹为准。</span>
         <span class="warn-tags" id="largeSignalTags">LVRT</span>
+      </div>
+
+      <!-- Gentle CSV Export Hint Banner (shown when exporting without an in-window disturbance edge) -->
+      <div class="notice-banner" id="exportNoticeBanner" role="status" aria-live="polite">
+        <span id="exportNoticeText"></span>
+        <button class="notice-close" id="btnCloseNotice" type="button" aria-label="Close">✕</button>
       </div>
 
       <!-- 4-Instrument Canvas Grid -->
@@ -2829,14 +2868,18 @@ input[type="range"]::-webkit-slider-thumb:hover {
 
     _activeTriggerTime() {
       const h = this.history;
-      if (!h.t.length || !this.eventMarkers.length) return null;
+      if (h.t.length < 2 || !this.eventMarkers.length) return null;
       const tMin = h.t[0];
       const tMax = h.t[h.t.length - 1];
       for (let i = this.eventMarkers.length - 1; i >= 0; i--) {
         const tm = this.eventMarkers[i].t;
-        if (tm >= tMin - 1e-9 && tm <= tMax + 1e-9) return tm;
+        if (tm > tMin + 1e-9 && tm <= tMax + 1e-9) return tm;
       }
       return null;
+    }
+
+    hasExportTriggerEdge() {
+      return this._activeTriggerTime() !== null;
     }
 
     /**
@@ -4366,6 +4409,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
       export_csv_gfl: "导出 GFL 时域仿真 CSV",
       export_csv_twin: "导出合并双机 CSV（全通道）",
       open_tracelab: "在 TraceLab CSV 中定量对比 ↗",
+      export_no_trigger_hint: "提示：当前窗口无扰动事件，在 TraceLab 中请选「首个采样点 / First sample」对齐，或先触发一次扰动再导出。",
       export_json: "导出工况",
       import_json: "导入工况",
       theory_btn: "方程与适用域",
@@ -4422,6 +4466,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
       export_csv_gfl: "Export GFL Time-Domain CSV",
       export_csv_twin: "Export Combined Twin CSV",
       open_tracelab: "Compare in TraceLab CSV ↗",
+      export_no_trigger_hint: "Note: No disturbance edge in the current window — select \"First sample\" alignment in TraceLab CSV, or inject a disturbance before exporting.",
       export_json: "Export Case",
       import_json: "Import Case",
       theory_btn: "Model & Scope",
@@ -4501,6 +4546,10 @@ input[type="range"]::-webkit-slider-thumb:hover {
       if (dict[k]) el.textContent = dict[k];
     });
     $("btnLang").textContent = state.lang === "zh" ? "EN" : "中文";
+    const noticeBanner = $("exportNoticeBanner");
+    if (noticeBanner && noticeBanner.classList.contains("active")) {
+      $("exportNoticeText").textContent = dict.export_no_trigger_hint;
+    }
     updatePlayPauseButton();
     populatePresets(true);
   }
@@ -4894,6 +4943,27 @@ input[type="range"]::-webkit-slider-thumb:hover {
     return `SCR${sim.grid.scr.toFixed(2)}_t${sim.t.toFixed(1)}s`;
   }
 
+  let noticeTimer = null;
+  function showNoTriggerNoticeIfNeeded() {
+    const banner = $("exportNoticeBanner");
+    if (!banner) return;
+    if (sim.hasExportTriggerEdge()) {
+      banner.classList.remove("active");
+      return;
+    }
+    $("exportNoticeText").textContent = I18N[state.lang].export_no_trigger_hint;
+    banner.classList.add("active");
+    if (noticeTimer) clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => banner.classList.remove("active"), 9000);
+  }
+
+  if ($("btnCloseNotice")) {
+    $("btnCloseNotice").addEventListener("click", () => {
+      $("exportNoticeBanner").classList.remove("active");
+      if (noticeTimer) clearTimeout(noticeTimer);
+    });
+  }
+
   $("btnExportCSV").addEventListener("click", (e) => {
     e.stopPropagation();
     const menu = $("csvExportMenu");
@@ -4903,6 +4973,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
   });
 
   $("btnExportGFMCSV").addEventListener("click", () => {
+    showNoTriggerNoticeIfNeeded();
     triggerCsvDownload(
       sim.exportInverterCSV("gfm"),
       `weak_grid_gfm_${sim.gfm.variant}_${csvTagSuffix()}.csv`
@@ -4911,6 +4982,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
   });
 
   $("btnExportGFLCSV").addEventListener("click", () => {
+    showNoTriggerNoticeIfNeeded();
     triggerCsvDownload(
       sim.exportInverterCSV("gfl"),
       `weak_grid_gfl_${csvTagSuffix()}.csv`
@@ -4919,6 +4991,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
   });
 
   $("btnExportPairCSV").addEventListener("click", () => {
+    showNoTriggerNoticeIfNeeded();
     const suffix = csvTagSuffix();
     triggerCsvDownload(
       sim.exportInverterCSV("gfm"),

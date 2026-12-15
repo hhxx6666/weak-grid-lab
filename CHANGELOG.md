@@ -5,6 +5,12 @@ All notable changes to **WeakGrid-GFM Lab** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-12-15
+
+### Fixed
+- Only mark a trigger edge when it is a real `0 -> 1` transition: the export trigger must fall strictly after the window's first sample, so a window with no disturbance now writes `trigger_event = 0` on every row instead of claiming a trigger at the first sample. `hasExportTriggerEdge()` exposes the same check to the UI.
+- Exporting GFL, GFM or the paired CSV from a window without a disturbance edge now shows a dismissible bilingual notice explaining that TraceLab should align on the first sample, or that a disturbance has to be triggered before exporting.
+
 ## [0.2.0] - 2026-12-12
 
 ### Added

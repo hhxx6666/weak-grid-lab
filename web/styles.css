@@ -153,6 +153,39 @@ html, body {
   background: var(--border);
 }
 
+.notice-banner {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 12px;
+  border-radius: 7px;
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  background: rgba(14, 116, 144, 0.18);
+  color: #bae6fd;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.notice-banner.active {
+  display: flex;
+}
+
+.notice-close {
+  background: transparent;
+  border: none;
+  color: #7dd3fc;
+  cursor: pointer;
+  font-size: 12px;
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+
+.notice-close:hover {
+  background: rgba(56, 189, 248, 0.16);
+  color: #f0f9ff;
+}
+
 .segmented {
   display: inline-flex;
   background: var(--bg-root);
