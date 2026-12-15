@@ -8,9 +8,9 @@
 
 一个轻量级、零外部依赖、开源的 Web + Python 电力电子稳定性仿真实验室。在浏览器中以 **10 kHz（步长 100 µs）RK4 电磁暂态步长** 实时探索弱电网次同步振荡（SSO）、虚拟惯量、低电压穿越（LVRT）、广义阻抗奈奎斯特判据、模态参与因子与二维稳定域相图，并附带与公开 IEEE 经典文献解析公式的交叉校验。
 
-![Web 交互式仿真实验室界面](docs/ui_dashboard.png)
+![15 秒交互实录：点击二维 SCR × f_PLL 稳定域相图从 SCR = 4.00 跳至 1.35，GFL 爆发 18.4 Hz 次同步振荡、极点跨入右半平面且 PLL 参与因子主导、GFM/VSG 保持稳定，一键导出配对 CSV 拖入 TraceLab CSV 自动标红超差区间](docs/weak-grid-demo.gif)
 
-*浏览器端 10 kHz 实时仿真工作台（双机示波器、可点击跳转二维 `SCR × f_PLL` 稳定域相图、功角相轨迹与同步旋转相量图）；定量基准曲线见 [docs/stability_comparison.png](docs/stability_comparison.png)。*
+*15 秒闭环演示：点击二维 `SCR × f_PLL` 稳定域相图从绿区 `SCR = 4.00` 跨过 `Re(λ) = 0` 白线跳至 `SCR = 1.35` → GFL 立即爆发 **18.4 Hz 次同步振荡**、极点跃入右半平面且 PLL 状态主导参与因子，GFM/VSG 保持平稳 → 一键导出配对 CSV 直接拖入 [TraceLab CSV](https://hhxx6666.github.io/tracelab-csv/) 自动按 `trigger_event` 对齐并标红全部 11 段 `±0.10 pu` 超差区间。静态界面大图见 [docs/ui_dashboard.png](docs/ui_dashboard.png)，定量文献基准曲线见 [docs/stability_comparison.png](docs/stability_comparison.png)。*
 
 ## 核心特性
 

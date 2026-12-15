@@ -10,9 +10,9 @@
 
 A lightweight, zero-dependency, open-source Web & Python laboratory for exploring weak-grid sub-synchronous oscillations (SSO), synthetic inertia, low-voltage ride-through (LVRT), small-signal impedance stability, modal participation factors, and 2D stability phase diagrams — running in your browser at 10 kHz RK4 (`dt = 100 µs`) and cross-verified against published analytical literature benchmarks.
 
-![Web Lab Interactive Workbench](docs/ui_dashboard.png)
+![15-second live demo: clicking the 2D SCR × f_PLL phase map from SCR = 4.00 to 1.35 triggers 18.4 Hz GFL SSO with RHP poles and PLL participation dominance while GFM/VSG stays stable, then exports paired CSVs into TraceLab CSV](docs/weak-grid-demo.gif)
 
-*Live 10 kHz Web Lab showing twin GFL vs. GFM oscilloscope, click-to-jump 2D `SCR × f_PLL` stability phase map, phase portrait, and synchronous phasor diagram. See also [Verified Physics Benchmarks](docs/stability_comparison.png).*
+*15-second workflow: click the 2D `SCR × f_PLL` phase map from `SCR = 4.00` (green) across the `Re(λ) = 0` boundary to `SCR = 1.35` → GFL erupts into **18.4 Hz SSO** with poles crossing into the RHP and PLL states dominating participation while GFM/VSG stays stable → one-click paired CSV export drops straight into [TraceLab CSV](https://hhxx6666.github.io/tracelab-csv/) and flags all 11 out-of-tolerance intervals (`±0.10 pu`). See also [Static Dashboard Screenshot](docs/ui_dashboard.png) and [Verified Physics Benchmarks](docs/stability_comparison.png).*
 
 ## Key Capabilities
 
