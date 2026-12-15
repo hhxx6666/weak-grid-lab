@@ -1,0 +1,44 @@
+name: Model or benchmark discrepancy
+description: A stability boundary, eigenvalue, SSO frequency or CSV export disagrees with a paper, the Python solver or another variant
+title: "[Physics]: "
+body:
+  - type: input
+    id: case
+    attributes:
+      label: Case or operating point
+      placeholder: e.g. SCR = 1.35, f_PLL = 8 Hz, GFL vs vsg_va, default parameters
+    validations:
+      required: true
+  - type: dropdown
+    id: compared
+    attributes:
+      label: What does it disagree with?
+      options:
+        - Published paper or analytical expression
+        - Python solver (np.linalg.eig) vs browser 10 kHz RK4
+        - GFL vs grid-forming cross-check
+        - One grid-forming variant vs the other
+        - CSV export vs the on-screen plot
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: What the lab reports
+      description: Numbers help — dominant eigenvalue, damping ratio, SSO frequency in Hz, which pole or boundary moves.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected, and where that comes from
+      description: Paper section and equation, the command that produced your value, or the reference case file.
+    validations:
+      required: true
+  - type: textarea
+    id: parameters
+    attributes:
+      label: Parameters or case JSON
+      description: Paste the case JSON (examples/*.json) or the changed fields. Anonymize any proprietary values.
+      render: json

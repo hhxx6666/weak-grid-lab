@@ -1,0 +1,32 @@
+cff-version: 1.2.0
+message: "If WeakGrid-GFM Lab supports academic work, please cite it using the metadata below."
+type: software
+title: "WeakGrid-GFM Lab: Interactive Weak-Grid Stability Laboratory for GFL and Grid-Forming (GFM/VSG & Droop-DVC) Inverters"
+abstract: >-
+  A browser and Python laboratory for weak-grid sub-synchronous oscillation
+  studies. It integrates a grid-following (GFL) converter and two structurally
+  distinct grid-forming (GFM) implementations — a dynamic virtual-admittance
+  virtual synchronous generator (VSG) and a P-f / Q-V droop direct-voltage-
+  controlled GFM — at 10 kHz RK4, with small-signal dq impedance, generalized
+  Nyquist, eigenvalue participation factors, and 2D stability maps over SCR and
+  PLL bandwidth.
+authors:
+  - family-names: Wu
+    given-names: Jiawei
+    alias: hhxx66666
+repository-code: "https://github.com/hhxx6666/weak-grid-lab"
+url: "https://hhxx6666.github.io/weak-grid-lab/"
+license: MIT
+version: 0.2.1
+date-released: 2026-12-15
+keywords:
+  - weak grid
+  - grid-forming
+  - grid-following
+  - vsg
+  - power-electronics
+  - inverter
+  - sub-synchronous-oscillation
+  - small-signal-stability
+  - impedance-analysis
+  - power-systems

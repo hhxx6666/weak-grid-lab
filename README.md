@@ -107,6 +107,21 @@ PYTHONPATH=python python -m weak_grid_lab.bundle --check
 
 GitHub Actions workflows are included for automated Python + Node.js CI (`.github/workflows/ci.yml`) and automatic GitHub Pages deployment of `web/` (`.github/workflows/pages.yml`). See [CHANGELOG.md](CHANGELOG.md) for release notes.
 
+## Citation
+
+If you use this lab in academic work, cite it through [`CITATION.cff`](CITATION.cff) — GitHub renders a **Cite this repository** button from it — or with:
+
+```bibtex
+@software{wu2026weakgrid,
+  author  = {Wu, Jiawei},
+  title   = {WeakGrid-GFM Lab: Interactive Weak-Grid Stability Laboratory for GFL and Grid-Forming (GFM/VSG & Droop-DVC) Inverters},
+  year    = {2026},
+  version = {0.2.1},
+  url     = {https://github.com/hhxx6666/weak-grid-lab},
+  license = {MIT}
+}
+```
+
 ## License
 
 MIT License — see [LICENSE](LICENSE).

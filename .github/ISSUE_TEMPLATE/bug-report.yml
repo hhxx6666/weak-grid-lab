@@ -1,0 +1,46 @@
+name: Bug report
+description: The web lab, the Python solver, a CSV export or the offline bundle misbehaves
+title: "[Bug]: "
+body:
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Where does it happen?
+      options:
+        - Web lab (https://hhxx6666.github.io/weak-grid-lab/)
+        - Offline single-file HTML (dist/weak-grid-lab-standalone.html)
+        - Python package / CLI (weak_grid_lab)
+        - CSV export (GFL / GFM / paired)
+        - Both web and Python
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened, and what did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Preset values (SCR, f_PLL, X/R, inverter variant), the exact clicks, or the command line.
+      render: shell
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      placeholder: e.g. 0.2.1, or the short commit hash
+  - type: input
+    id: environment
+    attributes:
+      label: Browser and Python version
+      placeholder: e.g. Chrome 131 on Windows 11 / Python 3.12
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console output or screenshot
+      description: Browser console errors or the full traceback. Remove anything private first.
+      render: shell

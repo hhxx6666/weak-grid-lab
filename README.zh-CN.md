@@ -104,6 +104,21 @@ PYTHONPATH=python python -m weak_grid_lab.bundle --check
 
 仓库内置 GitHub Actions 持续集成工作流（`.github/workflows/ci.yml`：同步运行 Python 测试、外部基准、Node JS 测试与单文件构建校验）与 GitHub Pages 自动部署工作流（`.github/workflows/pages.yml`）。版本记录见 [CHANGELOG.md](CHANGELOG.md)。
 
+## 引用
+
+如果这个实验室用在了学术工作中，请通过 [`CITATION.cff`](CITATION.cff) 引用（GitHub 会据此显示 **Cite this repository** 按钮），或使用：
+
+```bibtex
+@software{wu2026weakgrid,
+  author  = {Wu, Jiawei},
+  title   = {WeakGrid-GFM Lab: Interactive Weak-Grid Stability Laboratory for GFL and Grid-Forming (GFM/VSG & Droop-DVC) Inverters},
+  year    = {2026},
+  version = {0.2.1},
+  url     = {https://github.com/hhxx6666/weak-grid-lab},
+  license = {MIT}
+}
+```
+
 ## 开源协议
 
 MIT License — 详见 [LICENSE](LICENSE)。
