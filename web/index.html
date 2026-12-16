@@ -114,7 +114,7 @@
           <button data-val="droop_dvc" style="flex:1" data-i18n="var_droop">P-f 下垂直控</button>
         </div>
         <div class="ctrl-row" id="row_j">
-          <div class="ctrl-label"><span data-i18n="lbl_j">虚拟惯量 J = 2H (s)</span><span class="ctrl-val" id="val_j">6.0 s</span></div>
+          <div class="ctrl-label"><span><span data-i18n="lbl_j">虚拟惯量 J = 2H (s)</span><span class="ctrl-hint" id="hint_j_na" data-i18n="hint_j_na" style="display:none">(下垂模式不适用)</span></span><span class="ctrl-val" id="val_j">6.0 s</span></div>
           <input type="range" id="sl_j" min="0.5" max="20.0" step="0.5" value="6.0" />
         </div>
         <div class="ctrl-row">
@@ -229,7 +229,7 @@
             <div style="display:flex;align-items:center;gap:6px;">
               <div class="segmented" id="heatmapKindSeg" style="display:none">
                 <button data-val="gfl_scr_pll" class="active">GFL: SCR×PLL</button>
-                <button data-val="gfm_map">GFM 相图</button>
+                <button data-val="gfm_map" data-i18n="hm_gfm">GFM 相图</button>
               </div>
               <div class="segmented" id="stabTabSeg">
                 <button data-val="nyquist" class="active" data-i18n="tab_nyq">奈奎斯特</button>
@@ -272,38 +272,72 @@
   <div class="modal-card">
     <div class="modal-hdr">
       <h3 data-i18n="modal_title">电气内核数学模型与稳定性判据</h3>
-      <button class="btn" id="btnCloseModal">✕</button>
+      <button class="btn" id="btnCloseModal" type="button" aria-label="Close">✕</button>
     </div>
-    <h4>1. 弱电网与 LCL 滤波电磁暂态（全局同步 D-Q 坐标系，标幺值 pu）</h4>
-    <div class="eq-box">|Z_g| = 1 / SCR,   R_g = |Z_g| / sqrt(1 + (X/R)²),   X_g = R_g · (X/R)
+    <div id="theoryBodyZh">
+      <h4>1. 弱电网与 LCL 滤波电磁暂态（全局同步 D-Q 坐标系，标幺值 pu）</h4>
+      <div class="eq-box">|Z_g| = 1 / SCR,   R_g = |Z_g| / sqrt(1 + (X/R)²),   X_g = R_g · (X/R)
 (L_f/ω_b) di_f/dt = v_i - v_p - (R_f + j L_f) i_f
 (C_f/ω_b) dv_c/dt = (i_f - i_g) - j C_f v_c,   v_p = v_c + R_d (i_f - i_g)
 (X_g/ω_b) di_g/dt = v_p - v_g - (R_g + j X_g) i_g</div>
 
-    <h4>2. 双构网型控制架构（验证结论不依赖单一模型）</h4>
-    <ul>
-      <li><strong>架构 A — 动态虚拟导纳 VSG（<code>vsg_va</code>，14 阶）</strong>：外环摇摆方程（虚拟惯量 J 与阻尼 D）+ 动态虚拟定子导纳（全频段无源）+ 内环 dq 电流 PI 与自适应虚拟阻抗 / 圆形电流限幅。</li>
-      <li><strong>架构 B — P-f/Q-V 下垂直控 GFM（<code>droop_dvc</code>，11 阶）</strong>：一阶有功滤波下垂（<code>Δω = (P_ref - P_f)/D</code>，无显式转子惯量状态）+ 无内环电流 PI 直接电压源调制 + 高通暂态主动阻尼 + 门槛虚拟阻抗（TVI）故障限流。</li>
-    </ul>
-    <div class="eq-box">[vsg_va]    J·d(Δω)/dt = P_ref - P_e - D·Δω,   (X_v/ω_b) di_v/dt = E - v_p - (R_v + jωX_v)i_v
+      <h4>2. 双构网型控制架构（对比不同实现结构）</h4>
+      <ul>
+        <li><strong>架构 A — 动态虚拟导纳 VSG（<code>vsg_va</code>，14 阶）</strong>：外环摇摆方程（虚拟惯量 J 与阻尼 D）+ 动态虚拟定子导纳 + 内环 dq 电流 PI 与自适应虚拟阻抗 / 圆形电流限幅。</li>
+        <li><strong>架构 B — P-f/Q-V 下垂直控 GFM（<code>droop_dvc</code>，11 阶）</strong>：一阶有功滤波下垂（<code>Δω = (P_ref - P_f)/D</code>，无显式转子惯量状态）+ 无内环电流 PI 直接电压源调制 + 高通暂态主动阻尼 + 门槛虚拟阻抗（TVI）故障限流。</li>
+      </ul>
+      <div class="eq-box">[vsg_va]    J·d(Δω)/dt = P_ref - P_e - D·Δω,   (X_v/ω_b) di_v/dt = E - v_p - (R_v + jωX_v)i_v
 [droop_dvc] τ_p·dP_f/dt = P_e - P_f,   Δω = (P_ref - P_f)/D,   v_i = E - Z_tvi·i_f - R_ad(i_f - i_f,lpf)</div>
 
-    <h4>3. 跟网型逆变器（GFL：SRF-PLL + dq 电流控制 + 无功优先 LVRT）</h4>
-    <div class="eq-box">SRF-PLL：Δω_pll = (k_p,pll · v_pq + ∫ k_i,pll · v_pq dt) / ω_b
+      <h4>3. 跟网型逆变器（GFL：SRF-PLL + dq 电流控制 + 无功优先 LVRT）</h4>
+      <div class="eq-box">SRF-PLL：Δω_pll = (k_p,pll · v_pq + ∫ k_i,pll · v_pq dt) / ω_b
 低电压穿越 (V_p &lt; 0.9 pu)：i_q,cmd = -min(I_max, K_q (0.9 - V_p)),  |i_d,cmd| ≤ sqrt(I_max² - i_q²)</div>
 
-    <h4>4. 外部文献基准校验（运行 <code>python -m weak_grid_lab.cli benchmark</code> 可复现）</h4>
-    <ul>
-      <li><strong>Sun (2011) / Wen et al. (2015) IEEE TPEL 解析 dq 阻抗判据</strong>：独立闭式频域阻抗模型求得的 GFL 临界短路比 <code>SCR_crit</code> 与本工具 15 阶非线性 ODE 特征值误差 <strong>&lt; 0.95%</strong>（如 <code>f_PLL=20Hz, X/R=8</code>：解析 <code>2.966</code> vs ODE <code>2.945</code>，振荡频率 <code>30.39 Hz</code> vs <code>30.33 Hz</code>）。</li>
-      <li><strong>Kundur (1994, Ch. 12) 二阶摇摆方程解析模态</strong>：VSG 主导机电振荡频率在 <code>SCR=1.5~8.0</code> 范围内与 14 阶模型吻合度 <strong>&lt; 1.5%</strong>。</li>
-    </ul>
+      <h4>4. 外部文献基准校验（运行 <code>python -m weak_grid_lab.cli benchmark</code> 可复现）</h4>
+      <ul>
+        <li><strong>Sun (2011) / Wen et al. (2015) IEEE TPEL 解析 dq 阻抗判据</strong>：独立闭式频域阻抗模型求得的 GFL 临界短路比 <code>SCR_crit</code> 与本工具 15 阶非线性 ODE 特征值误差 <strong>&lt; 0.95%</strong>（如 <code>f_PLL=20Hz, X/R=8</code>：解析 <code>2.966</code> vs ODE <code>2.945</code>，振荡频率 <code>30.39 Hz</code> vs <code>30.33 Hz</code>）。</li>
+        <li><strong>Kundur (1994, Ch. 12) 二阶摇摆方程解析模态</strong>：VSG 主导机电振荡频率在 <code>SCR=1.5~8.0</code> 范围内与 14 阶模型吻合度 <strong>&lt; 1.5%</strong>。</li>
+      </ul>
 
-    <h4>5. 适用域与数学边界声明（Scope of Validity）</h4>
-    <ul>
-      <li><strong>局部指标 vs. 全局稳定</strong>：对于不稳定工况（<code>max Re(λ) &gt; 0</code>），线性化所围绕的平衡点并非吸引子，s 平面极点与 GNC 判据仅提供<strong>局部小信号失稳判据</strong>；大扰动功角逃逸、非线性极限环与吸引域边界须结合时域轨迹与 <code>P-δ</code> / <code>δ-Δf</code> 相图共同判断。</li>
-      <li><strong>非光滑与饱和工况不适用小信号判据</strong>：小信号阻抗（GNC / Bode）与特征值均假设系统处于未饱和的光滑稳态；在深度 LVRT 电压跌落、触发 <code>I_max / V_max</code> 硬件限幅或自适应虚拟阻抗期间，小信号线性判据<strong>不成立</strong>（界面会自动弹出黄色警示条提示）。</li>
-      <li><strong>数值雅可比精度说明</strong>：实时线性化采用中心差分（<code>ε = 1e-6</code>）而非手写全系统解析雅可比。对 <code>droop_dvc</code> 的完整 11×11 闭式解析雅可比对比验证表明：矩阵元素最大误差 <code>4.8×10⁻⁷</code>，特征值最大误差 <code>1.1×10⁻⁷</code>；在极端病态参数下若状态量纲悬殊，仍建议以时域仿真与 Python 基准双重复核。</li>
-    </ul>
+      <h4>5. 适用域与数学边界声明（Scope of Validity）</h4>
+      <ul>
+        <li><strong>局部指标 vs. 全局稳定</strong>：对于不稳定工况（<code>max Re(λ) &gt; 0</code>），线性化所围绕的平衡点并非吸引子，s 平面极点与 GNC 判据仅提供<strong>局部小信号失稳判据</strong>；大扰动功角逃逸、非线性极限环与吸引域边界须结合时域轨迹与 <code>P-δ</code> / <code>δ-Δf</code> 相图共同判断。</li>
+        <li><strong>非光滑与饱和工况不适用小信号判据</strong>：小信号阻抗（GNC / Bode）与特征值均假设系统处于未饱和的光滑稳态；在深度 LVRT 电压跌落、触发 <code>I_max / V_max</code> 硬件限幅或自适应虚拟阻抗期间，小信号线性判据<strong>不成立</strong>。</li>
+        <li><strong>数值雅可比精度说明</strong>：实时线性化采用中心差分（<code>ε = 1e-6</code>）。对 <code>droop_dvc</code> 的完整 11×11 闭式解析雅可比对比验证表明：矩阵元素最大误差 <code>4.8×10⁻⁷</code>，特征值最大误差 <code>1.1×10⁻⁷</code>；在极端病态参数下建议结合时域仿真与 Python 基准复核。</li>
+      </ul>
+    </div>
+    <div id="theoryBodyEn" hidden>
+      <h4>1. Weak AC Grid &amp; LCL Filter EMT Equations (Global Synchronous D-Q Frame, pu)</h4>
+      <div class="eq-box">|Z_g| = 1 / SCR,   R_g = |Z_g| / sqrt(1 + (X/R)²),   X_g = R_g · (X/R)
+(L_f/ω_b) di_f/dt = v_i - v_p - (R_f + j L_f) i_f
+(C_f/ω_b) dv_c/dt = (i_f - i_g) - j C_f v_c,   v_p = v_c + R_d (i_f - i_g)
+(X_g/ω_b) di_g/dt = v_p - v_g - (R_g + j X_g) i_g</div>
+
+      <h4>2. Two Grid-Forming Control Architectures</h4>
+      <ul>
+        <li><strong>Variant A — Dynamic Virtual Admittance VSG (<code>vsg_va</code>, 14 states)</strong>: Swing equation (virtual inertia J, damping D) + dynamic virtual stator ODE + inner dq current PI + adaptive virtual-impedance / circular current limiter.</li>
+        <li><strong>Variant B — P-f / Q-V Droop Direct-Voltage GFM (<code>droop_dvc</code>, 11 states)</strong>: First-order active-power LPF droop (<code>Δω = (P_ref - P_f)/D</code>, no explicit inertia state) + direct bridge voltage synthesis (no inner current PI) + high-pass transient active damping + Threshold Virtual Impedance (TVI) fault current limiter.</li>
+      </ul>
+      <div class="eq-box">[vsg_va]    J·d(Δω)/dt = P_ref - P_e - D·Δω,   (X_v/ω_b) di_v/dt = E - v_p - (R_v + jωX_v)i_v
+[droop_dvc] τ_p·dP_f/dt = P_e - P_f,   Δω = (P_ref - P_f)/D,   v_i = E - Z_tvi·i_f - R_ad(i_f - i_f,lpf)</div>
+
+      <h4>3. Grid-Following Converter (GFL: SRF-PLL + dq Current Loop + Reactive-Priority LVRT)</h4>
+      <div class="eq-box">SRF-PLL:  Δω_pll = (k_p,pll · v_pq + ∫ k_i,pll · v_pq dt) / ω_b
+LVRT (V_p &lt; 0.9 pu):  i_q,cmd = -min(I_max, K_q (0.9 - V_p)),  |i_d,cmd| ≤ sqrt(I_max² - i_q²)</div>
+
+      <h4>4. External Literature Benchmarks (reproducible via <code>python -m weak_grid_lab.cli benchmark</code>)</h4>
+      <ul>
+        <li><strong>Sun (2011) / Wen et al. (2015) IEEE TPEL Analytical dq Impedance Criterion</strong>: Closed-form 2×2 admittance <code>Y_Wen2015(jω)</code> + Generalized Nyquist vs. 15-state nonlinear GFL ODE eigenvalues agree within <strong>&lt; 0.95%</strong> on critical <code>SCR_crit</code> (e.g. <code>f_PLL=20 Hz, X/R=8</code>: analytical <code>2.966</code> vs. ODE <code>2.945</code>; frequency <code>30.39 Hz</code> vs. <code>30.33 Hz</code>).</li>
+        <li><strong>Kundur (1994, Ch. 12) 2nd-Order Swing Equation</strong>: VSG electromechanical oscillation frequency matches the 14-state model within <strong>&lt; 1.5%</strong> across <code>SCR = 1.5–8.0</code>.</li>
+      </ul>
+
+      <h4>5. Scope of Validity &amp; Modeling Boundaries</h4>
+      <ul>
+        <li><strong>Local vs. Global Stability</strong>: At unstable equilibria (<code>max Re(λ) &gt; 0</code>), linearization only provides a local Lyapunov indicator; nonlinear limit cycles, saturation oscillations, and transient RoA escape must be assessed from time-domain trajectories and <code>P-δ</code> / <code>δ-Δf</code> portraits.</li>
+        <li><strong>Non-Smooth / Large-Signal Regimes</strong>: Small-signal GNC, Bode, and s-plane eigenvalues assume smooth unsaturated steady state; they do <strong>not apply</strong> while LVRT, <code>I_max / V_max</code> limits, or adaptive virtual impedance are active.</li>
+        <li><strong>Numerical Jacobian Conditioning</strong>: Real-time linearization uses central differences (<code>ε = 1e-6</code>), checked against the exact closed-form 11×11 analytical Jacobian of <code>droop_dvc</code> (max entry error <code>4.8×10⁻⁷</code>, max eigenvalue error <code>1.1×10⁻⁷</code>).</li>
+      </ul>
+    </div>
   </div>
 </div>
 

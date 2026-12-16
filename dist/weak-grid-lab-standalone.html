@@ -443,6 +443,23 @@ input[type="range"].slider-grid::-webkit-slider-thumb {
   border-color: var(--ok);
 }
 
+.ctrl-hint {
+  font-size: 10px;
+  color: var(--text-dim);
+  margin-left: 4px;
+  font-weight: 500;
+}
+
+input[type="range"]:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+input[type="range"]:disabled::-webkit-slider-thumb {
+  cursor: not-allowed;
+  transform: none;
+}
+
 input[type="range"]::-webkit-slider-thumb:hover {
   transform: scale(1.18);
 }
@@ -580,9 +597,8 @@ input[type="range"]::-webkit-slider-thumb:hover {
 }
 
 .metric-k {
-  font-size: 10px;
+  font-size: 10.5px;
   color: var(--text-dim);
-  text-transform: uppercase;
 }
 
 .metric-v {
@@ -841,7 +857,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
           <button data-val="droop_dvc" style="flex:1" data-i18n="var_droop">P-f 下垂直控</button>
         </div>
         <div class="ctrl-row" id="row_j">
-          <div class="ctrl-label"><span data-i18n="lbl_j">虚拟惯量 J = 2H (s)</span><span class="ctrl-val" id="val_j">6.0 s</span></div>
+          <div class="ctrl-label"><span><span data-i18n="lbl_j">虚拟惯量 J = 2H (s)</span><span class="ctrl-hint" id="hint_j_na" data-i18n="hint_j_na" style="display:none">(下垂模式不适用)</span></span><span class="ctrl-val" id="val_j">6.0 s</span></div>
           <input type="range" id="sl_j" min="0.5" max="20.0" step="0.5" value="6.0" />
         </div>
         <div class="ctrl-row">
@@ -956,7 +972,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
             <div style="display:flex;align-items:center;gap:6px;">
               <div class="segmented" id="heatmapKindSeg" style="display:none">
                 <button data-val="gfl_scr_pll" class="active">GFL: SCR×PLL</button>
-                <button data-val="gfm_map">GFM 相图</button>
+                <button data-val="gfm_map" data-i18n="hm_gfm">GFM 相图</button>
               </div>
               <div class="segmented" id="stabTabSeg">
                 <button data-val="nyquist" class="active" data-i18n="tab_nyq">奈奎斯特</button>
@@ -999,38 +1015,72 @@ input[type="range"]::-webkit-slider-thumb:hover {
   <div class="modal-card">
     <div class="modal-hdr">
       <h3 data-i18n="modal_title">电气内核数学模型与稳定性判据</h3>
-      <button class="btn" id="btnCloseModal">✕</button>
+      <button class="btn" id="btnCloseModal" type="button" aria-label="Close">✕</button>
     </div>
-    <h4>1. 弱电网与 LCL 滤波电磁暂态（全局同步 D-Q 坐标系，标幺值 pu）</h4>
-    <div class="eq-box">|Z_g| = 1 / SCR,   R_g = |Z_g| / sqrt(1 + (X/R)²),   X_g = R_g · (X/R)
+    <div id="theoryBodyZh">
+      <h4>1. 弱电网与 LCL 滤波电磁暂态（全局同步 D-Q 坐标系，标幺值 pu）</h4>
+      <div class="eq-box">|Z_g| = 1 / SCR,   R_g = |Z_g| / sqrt(1 + (X/R)²),   X_g = R_g · (X/R)
 (L_f/ω_b) di_f/dt = v_i - v_p - (R_f + j L_f) i_f
 (C_f/ω_b) dv_c/dt = (i_f - i_g) - j C_f v_c,   v_p = v_c + R_d (i_f - i_g)
 (X_g/ω_b) di_g/dt = v_p - v_g - (R_g + j X_g) i_g</div>
 
-    <h4>2. 双构网型控制架构（验证结论不依赖单一模型）</h4>
-    <ul>
-      <li><strong>架构 A — 动态虚拟导纳 VSG（<code>vsg_va</code>，14 阶）</strong>：外环摇摆方程（虚拟惯量 J 与阻尼 D）+ 动态虚拟定子导纳（全频段无源）+ 内环 dq 电流 PI 与自适应虚拟阻抗 / 圆形电流限幅。</li>
-      <li><strong>架构 B — P-f/Q-V 下垂直控 GFM（<code>droop_dvc</code>，11 阶）</strong>：一阶有功滤波下垂（<code>Δω = (P_ref - P_f)/D</code>，无显式转子惯量状态）+ 无内环电流 PI 直接电压源调制 + 高通暂态主动阻尼 + 门槛虚拟阻抗（TVI）故障限流。</li>
-    </ul>
-    <div class="eq-box">[vsg_va]    J·d(Δω)/dt = P_ref - P_e - D·Δω,   (X_v/ω_b) di_v/dt = E - v_p - (R_v + jωX_v)i_v
+      <h4>2. 双构网型控制架构（对比不同实现结构）</h4>
+      <ul>
+        <li><strong>架构 A — 动态虚拟导纳 VSG（<code>vsg_va</code>，14 阶）</strong>：外环摇摆方程（虚拟惯量 J 与阻尼 D）+ 动态虚拟定子导纳 + 内环 dq 电流 PI 与自适应虚拟阻抗 / 圆形电流限幅。</li>
+        <li><strong>架构 B — P-f/Q-V 下垂直控 GFM（<code>droop_dvc</code>，11 阶）</strong>：一阶有功滤波下垂（<code>Δω = (P_ref - P_f)/D</code>，无显式转子惯量状态）+ 无内环电流 PI 直接电压源调制 + 高通暂态主动阻尼 + 门槛虚拟阻抗（TVI）故障限流。</li>
+      </ul>
+      <div class="eq-box">[vsg_va]    J·d(Δω)/dt = P_ref - P_e - D·Δω,   (X_v/ω_b) di_v/dt = E - v_p - (R_v + jωX_v)i_v
 [droop_dvc] τ_p·dP_f/dt = P_e - P_f,   Δω = (P_ref - P_f)/D,   v_i = E - Z_tvi·i_f - R_ad(i_f - i_f,lpf)</div>
 
-    <h4>3. 跟网型逆变器（GFL：SRF-PLL + dq 电流控制 + 无功优先 LVRT）</h4>
-    <div class="eq-box">SRF-PLL：Δω_pll = (k_p,pll · v_pq + ∫ k_i,pll · v_pq dt) / ω_b
+      <h4>3. 跟网型逆变器（GFL：SRF-PLL + dq 电流控制 + 无功优先 LVRT）</h4>
+      <div class="eq-box">SRF-PLL：Δω_pll = (k_p,pll · v_pq + ∫ k_i,pll · v_pq dt) / ω_b
 低电压穿越 (V_p &lt; 0.9 pu)：i_q,cmd = -min(I_max, K_q (0.9 - V_p)),  |i_d,cmd| ≤ sqrt(I_max² - i_q²)</div>
 
-    <h4>4. 外部文献基准校验（运行 <code>python -m weak_grid_lab.cli benchmark</code> 可复现）</h4>
-    <ul>
-      <li><strong>Sun (2011) / Wen et al. (2015) IEEE TPEL 解析 dq 阻抗判据</strong>：独立闭式频域阻抗模型求得的 GFL 临界短路比 <code>SCR_crit</code> 与本工具 15 阶非线性 ODE 特征值误差 <strong>&lt; 0.95%</strong>（如 <code>f_PLL=20Hz, X/R=8</code>：解析 <code>2.966</code> vs ODE <code>2.945</code>，振荡频率 <code>30.39 Hz</code> vs <code>30.33 Hz</code>）。</li>
-      <li><strong>Kundur (1994, Ch. 12) 二阶摇摆方程解析模态</strong>：VSG 主导机电振荡频率在 <code>SCR=1.5~8.0</code> 范围内与 14 阶模型吻合度 <strong>&lt; 1.5%</strong>。</li>
-    </ul>
+      <h4>4. 外部文献基准校验（运行 <code>python -m weak_grid_lab.cli benchmark</code> 可复现）</h4>
+      <ul>
+        <li><strong>Sun (2011) / Wen et al. (2015) IEEE TPEL 解析 dq 阻抗判据</strong>：独立闭式频域阻抗模型求得的 GFL 临界短路比 <code>SCR_crit</code> 与本工具 15 阶非线性 ODE 特征值误差 <strong>&lt; 0.95%</strong>（如 <code>f_PLL=20Hz, X/R=8</code>：解析 <code>2.966</code> vs ODE <code>2.945</code>，振荡频率 <code>30.39 Hz</code> vs <code>30.33 Hz</code>）。</li>
+        <li><strong>Kundur (1994, Ch. 12) 二阶摇摆方程解析模态</strong>：VSG 主导机电振荡频率在 <code>SCR=1.5~8.0</code> 范围内与 14 阶模型吻合度 <strong>&lt; 1.5%</strong>。</li>
+      </ul>
 
-    <h4>5. 适用域与数学边界声明（Scope of Validity）</h4>
-    <ul>
-      <li><strong>局部指标 vs. 全局稳定</strong>：对于不稳定工况（<code>max Re(λ) &gt; 0</code>），线性化所围绕的平衡点并非吸引子，s 平面极点与 GNC 判据仅提供<strong>局部小信号失稳判据</strong>；大扰动功角逃逸、非线性极限环与吸引域边界须结合时域轨迹与 <code>P-δ</code> / <code>δ-Δf</code> 相图共同判断。</li>
-      <li><strong>非光滑与饱和工况不适用小信号判据</strong>：小信号阻抗（GNC / Bode）与特征值均假设系统处于未饱和的光滑稳态；在深度 LVRT 电压跌落、触发 <code>I_max / V_max</code> 硬件限幅或自适应虚拟阻抗期间，小信号线性判据<strong>不成立</strong>（界面会自动弹出黄色警示条提示）。</li>
-      <li><strong>数值雅可比精度说明</strong>：实时线性化采用中心差分（<code>ε = 1e-6</code>）而非手写全系统解析雅可比。对 <code>droop_dvc</code> 的完整 11×11 闭式解析雅可比对比验证表明：矩阵元素最大误差 <code>4.8×10⁻⁷</code>，特征值最大误差 <code>1.1×10⁻⁷</code>；在极端病态参数下若状态量纲悬殊，仍建议以时域仿真与 Python 基准双重复核。</li>
-    </ul>
+      <h4>5. 适用域与数学边界声明（Scope of Validity）</h4>
+      <ul>
+        <li><strong>局部指标 vs. 全局稳定</strong>：对于不稳定工况（<code>max Re(λ) &gt; 0</code>），线性化所围绕的平衡点并非吸引子，s 平面极点与 GNC 判据仅提供<strong>局部小信号失稳判据</strong>；大扰动功角逃逸、非线性极限环与吸引域边界须结合时域轨迹与 <code>P-δ</code> / <code>δ-Δf</code> 相图共同判断。</li>
+        <li><strong>非光滑与饱和工况不适用小信号判据</strong>：小信号阻抗（GNC / Bode）与特征值均假设系统处于未饱和的光滑稳态；在深度 LVRT 电压跌落、触发 <code>I_max / V_max</code> 硬件限幅或自适应虚拟阻抗期间，小信号线性判据<strong>不成立</strong>。</li>
+        <li><strong>数值雅可比精度说明</strong>：实时线性化采用中心差分（<code>ε = 1e-6</code>）。对 <code>droop_dvc</code> 的完整 11×11 闭式解析雅可比对比验证表明：矩阵元素最大误差 <code>4.8×10⁻⁷</code>，特征值最大误差 <code>1.1×10⁻⁷</code>；在极端病态参数下建议结合时域仿真与 Python 基准复核。</li>
+      </ul>
+    </div>
+    <div id="theoryBodyEn" hidden>
+      <h4>1. Weak AC Grid &amp; LCL Filter EMT Equations (Global Synchronous D-Q Frame, pu)</h4>
+      <div class="eq-box">|Z_g| = 1 / SCR,   R_g = |Z_g| / sqrt(1 + (X/R)²),   X_g = R_g · (X/R)
+(L_f/ω_b) di_f/dt = v_i - v_p - (R_f + j L_f) i_f
+(C_f/ω_b) dv_c/dt = (i_f - i_g) - j C_f v_c,   v_p = v_c + R_d (i_f - i_g)
+(X_g/ω_b) di_g/dt = v_p - v_g - (R_g + j X_g) i_g</div>
+
+      <h4>2. Two Grid-Forming Control Architectures</h4>
+      <ul>
+        <li><strong>Variant A — Dynamic Virtual Admittance VSG (<code>vsg_va</code>, 14 states)</strong>: Swing equation (virtual inertia J, damping D) + dynamic virtual stator ODE + inner dq current PI + adaptive virtual-impedance / circular current limiter.</li>
+        <li><strong>Variant B — P-f / Q-V Droop Direct-Voltage GFM (<code>droop_dvc</code>, 11 states)</strong>: First-order active-power LPF droop (<code>Δω = (P_ref - P_f)/D</code>, no explicit inertia state) + direct bridge voltage synthesis (no inner current PI) + high-pass transient active damping + Threshold Virtual Impedance (TVI) fault current limiter.</li>
+      </ul>
+      <div class="eq-box">[vsg_va]    J·d(Δω)/dt = P_ref - P_e - D·Δω,   (X_v/ω_b) di_v/dt = E - v_p - (R_v + jωX_v)i_v
+[droop_dvc] τ_p·dP_f/dt = P_e - P_f,   Δω = (P_ref - P_f)/D,   v_i = E - Z_tvi·i_f - R_ad(i_f - i_f,lpf)</div>
+
+      <h4>3. Grid-Following Converter (GFL: SRF-PLL + dq Current Loop + Reactive-Priority LVRT)</h4>
+      <div class="eq-box">SRF-PLL:  Δω_pll = (k_p,pll · v_pq + ∫ k_i,pll · v_pq dt) / ω_b
+LVRT (V_p &lt; 0.9 pu):  i_q,cmd = -min(I_max, K_q (0.9 - V_p)),  |i_d,cmd| ≤ sqrt(I_max² - i_q²)</div>
+
+      <h4>4. External Literature Benchmarks (reproducible via <code>python -m weak_grid_lab.cli benchmark</code>)</h4>
+      <ul>
+        <li><strong>Sun (2011) / Wen et al. (2015) IEEE TPEL Analytical dq Impedance Criterion</strong>: Closed-form 2×2 admittance <code>Y_Wen2015(jω)</code> + Generalized Nyquist vs. 15-state nonlinear GFL ODE eigenvalues agree within <strong>&lt; 0.95%</strong> on critical <code>SCR_crit</code> (e.g. <code>f_PLL=20 Hz, X/R=8</code>: analytical <code>2.966</code> vs. ODE <code>2.945</code>; frequency <code>30.39 Hz</code> vs. <code>30.33 Hz</code>).</li>
+        <li><strong>Kundur (1994, Ch. 12) 2nd-Order Swing Equation</strong>: VSG electromechanical oscillation frequency matches the 14-state model within <strong>&lt; 1.5%</strong> across <code>SCR = 1.5–8.0</code>.</li>
+      </ul>
+
+      <h4>5. Scope of Validity &amp; Modeling Boundaries</h4>
+      <ul>
+        <li><strong>Local vs. Global Stability</strong>: At unstable equilibria (<code>max Re(λ) &gt; 0</code>), linearization only provides a local Lyapunov indicator; nonlinear limit cycles, saturation oscillations, and transient RoA escape must be assessed from time-domain trajectories and <code>P-δ</code> / <code>δ-Δf</code> portraits.</li>
+        <li><strong>Non-Smooth / Large-Signal Regimes</strong>: Small-signal GNC, Bode, and s-plane eigenvalues assume smooth unsaturated steady state; they do <strong>not apply</strong> while LVRT, <code>I_max / V_max</code> limits, or adaptive virtual impedance are active.</li>
+        <li><strong>Numerical Jacobian Conditioning</strong>: Real-time linearization uses central differences (<code>ε = 1e-6</code>), checked against the exact closed-form 11×11 analytical Jacobian of <code>droop_dvc</code> (max entry error <code>4.8×10⁻⁷</code>, max eigenvalue error <code>1.1×10⁻⁷</code>).</li>
+      </ul>
+    </div>
   </div>
 </div>
 
@@ -3224,6 +3274,9 @@ input[type="range"]::-webkit-slider-thumb:hover {
 
     const showGFL = viewMode !== "gfm";
     const showGFM = viewMode !== "gfl";
+    const isDroop = sim.gfm && sim.gfm.variant === "droop_dvc";
+    const gfmTag = isDroop ? "GFM (Droop)" : "GFM (VSG)";
+    const gfmTitleTag = isDroop ? "GFM/Droop" : "GFM/VSG";
 
     const padL = 54, padR = 16, padT = 10, padB = 22;
     const pw = w - padL - padR;
@@ -3235,8 +3288,8 @@ input[type="range"]::-webkit-slider-thumb:hover {
       const tracks = [
         {
           title: lang === "zh"
-            ? (viewMode === "gfl" ? "GFL 三相并网点电压 v_abc (pu)" : "GFM/VSG 三相并网点电压 v_abc (pu)")
-            : (viewMode === "gfl" ? "GFL 3-Phase PCC Voltage v_abc (pu)" : "GFM/VSG 3-Phase PCC Voltage v_abc (pu)"),
+            ? (viewMode === "gfl" ? "GFL 三相并网点电压 v_abc (pu)" : `${gfmTitleTag} 三相并网点电压 v_abc (pu)`)
+            : (viewMode === "gfl" ? "GFL 3-Phase PCC Voltage v_abc (pu)" : `${gfmTitleTag} 3-Phase PCC Voltage v_abc (pu)`),
           series: viewMode === "gfl"
             ? [
                 { y: hist.va_gfl, c: COLORS.phaseA, label: "Va" },
@@ -3252,8 +3305,8 @@ input[type="range"]::-webkit-slider-thumb:hover {
         },
         {
           title: lang === "zh"
-            ? (viewMode === "gfl" ? "GFL 三相入网电流 i_abc (pu)" : "GFM/VSG 三相入网电流 i_abc (pu)")
-            : (viewMode === "gfl" ? "GFL 3-Phase Grid Current i_abc (pu)" : "GFM/VSG 3-Phase Grid Current i_abc (pu)"),
+            ? (viewMode === "gfl" ? "GFL 三相入网电流 i_abc (pu)" : `${gfmTitleTag} 三相入网电流 i_abc (pu)`)
+            : (viewMode === "gfl" ? "GFL 3-Phase Grid Current i_abc (pu)" : `${gfmTitleTag} 3-Phase Grid Current i_abc (pu)`),
           series: viewMode === "gfl"
             ? [
                 { y: hist.ia_gfl, c: COLORS.phaseA, label: "Ia" },
@@ -3304,7 +3357,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
         series: [
           { y: hist.f_grid, c: COLORS.gridRef, label: "f_grid", w: 1.2, dash: [4, 4] },
           ...(showGFL ? [{ y: hist.f_gfl, c: COLORS.gfl, label: "GFL (PLL)", w: 1.8 }] : []),
-          ...(showGFM ? [{ y: hist.f_gfm, c: COLORS.gfm, label: "GFM (VSG)", w: 2.0 }] : []),
+          ...(showGFM ? [{ y: hist.f_gfm, c: COLORS.gfm, label: gfmTag, w: 2.0 }] : []),
         ],
       },
       {
@@ -3732,11 +3785,12 @@ input[type="range"]::-webkit-slider-thumb:hover {
       const vg = rot(M.v_gD, M.v_gQ);
       drawArrow(vg[0], vg[1], COLORS.gridRef, "Vg", 2.0);
     }
+    const gfmEmfLabel = sim.gfm && sim.gfm.variant === "droop_dvc" ? "E_gfm" : "E_vsg";
     if (showGFM && M && !sim.gfmDiverged) {
       const ev = rot(M.e_D, M.e_Q);
       const vp = rot(M.v_pD, M.v_pQ);
       const ig = rot(M.i_gD, M.i_gQ);
-      drawArrow(ev[0], ev[1], COLORS.gfm, "E_vsg", 2.4);
+      drawArrow(ev[0], ev[1], COLORS.gfm, gfmEmfLabel, 2.4);
       drawArrow(vp[0], vp[1], "rgba(56, 189, 248, 0.72)", "", 1.7);
       drawArrow(ig[0], ig[1], COLORS.gfm, "", 1.5, [4, 3]);
     }
@@ -3751,7 +3805,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
     const legendItems = [
       { c: COLORS.gridRef, txt: "── Vg (Grid)" },
       ...(showGFM ? [
-        { c: COLORS.gfm, txt: "── E_vsg / Vp" },
+        { c: COLORS.gfm, txt: `── ${gfmEmfLabel} / Vp` },
         { c: COLORS.gfmSoft, txt: "╌╌ I_gfm" },
       ] : []),
       ...(showGFL ? [
@@ -3786,7 +3840,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
     } else if (tabMode === "poles") {
       _drawEigenvaluePlane(ctx, w, h, anGFL, anGFM, showGFL, showGFM, lang);
     } else if (tabMode === "heatmap") {
-      _drawStabilityHeatmap(canvas, ctx, w, h, opts.heatmap, opts.sim, opts.hoverPt, lang);
+      _drawStabilityHeatmap(canvas, ctx, w, h, opts.heatmap, opts.sim, opts.hoverPt, lang, opts.heatmapStale);
     } else {
       _drawGeneralizedNyquist(ctx, w, h, anGFL, anGFM, showGFL, showGFM, lang);
     }
@@ -4229,7 +4283,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
     return `rgb(${r},${g},${b})`;
   }
 
-  function _drawStabilityHeatmap(canvas, ctx, w, h, hm, sim, hoverPt, lang) {
+  function _drawStabilityHeatmap(canvas, ctx, w, h, hm, sim, hoverPt, lang, isStale) {
     const padL = 50, padR = 16, padT = 26, padB = 30;
     const pw = w - padL - padR;
     const ph = h - padT - padB;
@@ -4357,6 +4411,23 @@ input[type="range"]::-webkit-slider-thumb:hover {
       ctx.restore();
     }
 
+    // Stale-recomputing indicator badge (keeps previous map visible during 150ms debounce)
+    if (isStale) {
+      const lbl = lang === "zh" ? "重算中..." : "Updating...";
+      ctx.save();
+      ctx.font = "600 10px 'JetBrains Mono', Consolas, monospace";
+      const tw = ctx.measureText(lbl).width;
+      ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+      ctx.strokeStyle = COLORS.warn;
+      ctx.fillRect(padL + pw - tw - 16, padT + 6, tw + 10, 18);
+      ctx.strokeRect(padL + pw - tw - 16, padT + 6, tw + 10, 18);
+      ctx.fillStyle = COLORS.warn;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(lbl, padL + pw - tw - 11, padT + 15);
+      ctx.restore();
+    }
+
     // Title & axis labels
     ctx.fillStyle = COLORS.text;
     ctx.font = "600 11px system-ui, sans-serif";
@@ -4429,6 +4500,9 @@ input[type="range"]::-webkit-slider-thumb:hover {
       var_vsg: "VSG 虚拟导纳",
       var_droop: "P-f 下垂直控",
       lbl_j: "虚拟惯量 J = 2H (s)",
+      hint_j_na: "(下垂模式不适用)",
+      hm_gfm: "GFM 相图",
+      page_title: "WeakGrid-GFM Lab — 弱电网与构网型逆变器失稳实验室",
       lbl_d: "虚拟阻尼系数 D (pu)",
       lbl_xv: "虚拟同步电抗 X_v (pu)",
       lbl_kq: "Q-V 下垂系数 k_q",
@@ -4486,6 +4560,9 @@ input[type="range"]::-webkit-slider-thumb:hover {
       var_vsg: "VSG Virtual Adm",
       var_droop: "P-f Droop DVC",
       lbl_j: "Virtual Inertia J = 2H (s)",
+      hint_j_na: "(N/A in Droop)",
+      hm_gfm: "GFM Map",
+      page_title: "WeakGrid-GFM Lab — Weak Grid & GFM/VSG Instability Lab",
       lbl_d: "Virtual Damping D (pu)",
       lbl_xv: "Virtual Reactance X_v (pu)",
       lbl_kq: "Q-V Droop Gain k_q",
@@ -4523,9 +4600,11 @@ input[type="range"]::-webkit-slider-thumb:hover {
     stabTab: "nyquist",    // nyquist | bode | poles | heatmap
     heatmapKind: "gfl_scr_pll", // gfl_scr_pll | gfm_map
     heatmap: null,
+    heatmapStale: false,
     heatmapHover: null,
     portraitMode: "phase", // phase | pdelta
     currentPreset: "weak_pll_instability",
+    preTripScr: null,
     anGFL: null,
     anGFM: null,
   };
@@ -4546,6 +4625,14 @@ input[type="range"]::-webkit-slider-thumb:hover {
       if (dict[k]) el.textContent = dict[k];
     });
     $("btnLang").textContent = state.lang === "zh" ? "EN" : "中文";
+    document.documentElement.lang = state.lang === "zh" ? "zh-CN" : "en";
+    if (dict.page_title) document.title = dict.page_title;
+    const zhBody = $("theoryBodyZh");
+    const enBody = $("theoryBodyEn");
+    if (zhBody && enBody) {
+      zhBody.hidden = state.lang !== "zh";
+      enBody.hidden = state.lang === "zh";
+    }
     const noticeBanner = $("exportNoticeBanner");
     if (noticeBanner && noticeBanner.classList.contains("active")) {
       $("exportNoticeText").textContent = dict.export_no_trigger_hint;
@@ -4598,11 +4685,15 @@ input[type="range"]::-webkit-slider-thumb:hover {
 
     // Sync GFM variant segmented button & inertia slider state
     const v = m.variant || "vsg_va";
+    const isDroop = v === "droop_dvc";
     $("gfmVariantSeg").querySelectorAll("button").forEach((b) => {
       b.classList.toggle("active", b.getAttribute("data-val") === v);
     });
-    $("row_j").style.opacity = v === "droop_dvc" ? "0.42" : "1";
-    $("kpiGFMTitle").textContent = v === "droop_dvc" ? "GFM / Droop-DVC" : "GFM / VSG";
+    $("sl_j").disabled = isDroop;
+    $("row_j").style.opacity = isDroop ? "0.48" : "1";
+    const jHint = $("hint_j_na");
+    if (jHint) jHint.style.display = isDroop ? "inline" : "none";
+    $("kpiGFMTitle").textContent = isDroop ? "GFM / Droop-DVC" : "GFM / VSG";
   }
 
   function activeLargeSignalReasons() {
@@ -4614,7 +4705,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
       if (L.v_sat) tags.push("GFL-V_max");
     }
     if (state.viewMode !== "gfl" && M && !sim.gfmDiverged) {
-      if (M.vi_active) tags.push("GFM-VI限流");
+      if (M.vi_active) tags.push(state.lang === "zh" ? "GFM-VI限流" : "GFM-VI Limit");
       if (M.i_sat && !M.vi_active) tags.push("GFM-I_max");
       if (M.v_sat) tags.push("GFM-V_max");
     }
@@ -4645,6 +4736,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
       cvStability, state.anGFL, state.anGFM, state.viewMode, state.stabTab, state.lang,
       {
         heatmap: state.heatmap,
+        heatmapStale: state.heatmapStale,
         sim,
         hoverPt: state.heatmapHover,
         largeSignalActive: isLargeSignalActive(),
@@ -4652,13 +4744,35 @@ input[type="range"]::-webkit-slider-thumb:hover {
     );
   }
 
+  let heatmapTimer = null;
   function recomputeHeatmapIfVisible() {
+    if (heatmapTimer) {
+      clearTimeout(heatmapTimer);
+      heatmapTimer = null;
+    }
     if (state.stabTab === "heatmap") {
       state.heatmap = P.computeStabilityHeatmap(state.heatmapKind, sim.grid, sim.gfl, sim.gfm);
+      state.heatmapStale = false;
       drawStabilityNow();
     } else {
       state.heatmap = null;
+      state.heatmapStale = false;
     }
+  }
+
+  function markHeatmapStale() {
+    if (state.stabTab !== "heatmap") {
+      state.heatmap = null;
+      state.heatmapStale = false;
+      return;
+    }
+    state.heatmapStale = true;
+    drawStabilityNow();
+    if (heatmapTimer) clearTimeout(heatmapTimer);
+    heatmapTimer = setTimeout(() => {
+      heatmapTimer = null;
+      recomputeHeatmapIfVisible();
+    }, 150);
   }
 
   let analysisTimer = null;
@@ -4668,9 +4782,10 @@ input[type="range"]::-webkit-slider-thumb:hover {
       state.anGFM = P.analyzeSmallSignal("gfm", sim.grid, sim.gfm);
       updateStabilityKPIs();
       if (refreshMap && state.stabTab === "heatmap") {
-        state.heatmap = P.computeStabilityHeatmap(state.heatmapKind, sim.grid, sim.gfl, sim.gfm);
+        recomputeHeatmapIfVisible();
+      } else {
+        drawStabilityNow();
       }
-      drawStabilityNow();
     };
     if (analysisTimer) clearTimeout(analysisTimer);
     if (immediate) run();
@@ -4681,6 +4796,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
     const pr = P.PRESETS[key];
     if (!pr) return;
     state.currentPreset = key;
+    state.preTripScr = null;
     const keepVariant = sim.gfm.variant || "vsg_va";
     Object.assign(sim.grid, P.defaultGrid(), pr.grid);
     Object.assign(sim.gfl, P.defaultGFL(), pr.gfl);
@@ -4798,15 +4914,14 @@ input[type="range"]::-webkit-slider-thumb:hover {
     state.stabTab = v;
     $("heatmapKindSeg").style.display = v === "heatmap" ? "inline-flex" : "none";
     cvStability.style.cursor = v === "heatmap" ? "crosshair" : "default";
-    if (v === "heatmap" && !state.heatmap) {
-      state.heatmap = P.computeStabilityHeatmap(state.heatmapKind, sim.grid, sim.gfl, sim.gfm);
+    if (v === "heatmap" && (!state.heatmap || state.heatmapStale)) {
+      recomputeHeatmapIfVisible();
     }
     renderAll();
   });
   bindSegmented("heatmapKindSeg", (v) => {
     state.heatmapKind = v;
-    state.heatmap = P.computeStabilityHeatmap(v, sim.grid, sim.gfl, sim.gfm);
-    drawStabilityNow();
+    recomputeHeatmapIfVisible();
   });
   bindSegmented("gfmVariantSeg", (v) => {
     sim.gfm.variant = v;
@@ -4818,19 +4933,23 @@ input[type="range"]::-webkit-slider-thumb:hover {
   });
   bindSegmented("portraitSeg", (v) => { state.portraitMode = v; renderAll(); });
 
-  bindSlider("sl_scr", "val_scr", (v) => v.toFixed(2), (v) => { sim.grid.scr = v; });
-  bindSlider("sl_xr", "val_xr", (v) => v.toFixed(1), (v) => { sim.grid.xr_ratio = v; state.heatmap = null; });
-  bindSlider("sl_pref", "val_pref", (v) => v.toFixed(2), (v) => { sim.gfl.p_ref = v; sim.gfm.p_ref = v; state.heatmap = null; });
-  bindSlider("sl_qref", "val_qref", (v) => v.toFixed(2), (v) => { sim.gfl.q_ref = v; sim.gfm.q_ref = v; state.heatmap = null; });
+  bindSlider("sl_scr", "val_scr", (v) => v.toFixed(2), (v) => {
+    sim.grid.scr = v;
+    state.preTripScr = null;
+    if (state.heatmapKind === "gfm_map" && sim.gfm.variant !== "droop_dvc") markHeatmapStale();
+  });
+  bindSlider("sl_xr", "val_xr", (v) => v.toFixed(1), (v) => { sim.grid.xr_ratio = v; markHeatmapStale(); });
+  bindSlider("sl_pref", "val_pref", (v) => v.toFixed(2), (v) => { sim.gfl.p_ref = v; sim.gfm.p_ref = v; markHeatmapStale(); });
+  bindSlider("sl_qref", "val_qref", (v) => v.toFixed(2), (v) => { sim.gfl.q_ref = v; sim.gfm.q_ref = v; markHeatmapStale(); });
 
   bindSlider("sl_j", "val_j", (v) => v.toFixed(1) + " s", (v) => { sim.gfm.j_virt = v; });
   bindSlider("sl_d", "val_d", (v) => v.toFixed(1), (v) => { sim.gfm.d_virt = v; });
-  bindSlider("sl_xv", "val_xv", (v) => v.toFixed(2), (v) => { sim.gfm.x_v = v; state.heatmap = null; });
-  bindSlider("sl_kq", "val_kq", (v) => v.toFixed(2), (v) => { sim.gfm.k_q = v; state.heatmap = null; });
+  bindSlider("sl_xv", "val_xv", (v) => v.toFixed(2), (v) => { sim.gfm.x_v = v; markHeatmapStale(); });
+  bindSlider("sl_kq", "val_kq", (v) => v.toFixed(2), (v) => { sim.gfm.k_q = v; markHeatmapStale(); });
 
   bindSlider("sl_fpll", "val_fpll", (v) => v.toFixed(1) + " Hz", (v) => { sim.gfl.f_pll = v; });
-  bindSlider("sl_zpll", "val_zpll", (v) => v.toFixed(2), (v) => { sim.gfl.zeta_pll = v; state.heatmap = null; });
-  bindSlider("sl_kff", "val_kff", (v) => v.toFixed(2), (v) => { sim.gfl.k_ff = v; state.heatmap = null; });
+  bindSlider("sl_zpll", "val_zpll", (v) => v.toFixed(2), (v) => { sim.gfl.zeta_pll = v; markHeatmapStale(); });
+  bindSlider("sl_kff", "val_kff", (v) => v.toFixed(2), (v) => { sim.gfl.k_ff = v; markHeatmapStale(); });
 
   // Interactive Hover + Click-to-Jump on Stability Heatmap
   function heatmapCoordsFromEvent(e) {
@@ -4895,30 +5014,47 @@ input[type="range"]::-webkit-slider-thumb:hover {
   });
 
   $("btnReset").addEventListener("click", () => {
+    if (state.preTripScr !== null) {
+      sim.grid.scr = state.preTripScr;
+      state.preTripScr = null;
+      syncSlidersFromSim();
+    }
     sim.reset();
-    scheduleSmallSignalAnalysis(true);
+    scheduleSmallSignalAnalysis(true, false);
     renderAll();
   });
 
+  function ensureRunningForDisturbance() {
+    if (!state.running) {
+      state.running = true;
+      updatePlayPauseButton();
+    }
+  }
+
   // One-click disturbance buttons
   $("btnFaultSag").addEventListener("click", () => {
+    ensureRunningForDisturbance();
     sim.injectEvent({ kind: "sag", duration: 0.25, v_sag: 0.20 });
   });
   $("btnFaultPhase").addEventListener("click", () => {
+    ensureRunningForDisturbance();
     sim.injectEvent({ kind: "phase_jump", phase_deg: -35.0 });
   });
   $("btnFaultFreq").addEventListener("click", () => {
+    ensureRunningForDisturbance();
     sim.injectEvent({ kind: "freq_drop", df_hz: -0.5, rocof_hz_s: -1.5 });
   });
   $("btnFaultPstep").addEventListener("click", () => {
+    ensureRunningForDisturbance();
     sim.injectEvent({ kind: "p_step", dp_step: 0.20 });
   });
   $("btnFaultScrDrop").addEventListener("click", () => {
+    ensureRunningForDisturbance();
+    if (state.preTripScr === null) state.preTripScr = sim.grid.scr;
     sim.grid.scr = 1.40;
-    $("sl_scr").value = 1.40;
-    $("val_scr").textContent = "1.40";
+    syncSlidersFromSim();
     sim.eventMarkers.push({ t: sim.t, kind: "scr_drop" });
-    scheduleSmallSignalAnalysis(true);
+    scheduleSmallSignalAnalysis(true, false);
   });
 
   // CSV Export (GFL / GFM paired for TraceLab CSV, individual, or combined twin)
@@ -5020,7 +5156,10 @@ input[type="range"]::-webkit-slider-thumb:hover {
   });
 
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") closeCsvMenu();
+    if (e.key === "Escape") {
+      closeCsvMenu();
+      $("theoryModal").classList.remove("open");
+    }
   });
 
   // Reproducible Case JSON Export / Import (weak-grid-lab/case/v1)

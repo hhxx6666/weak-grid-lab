@@ -436,6 +436,23 @@ input[type="range"].slider-grid::-webkit-slider-thumb {
   border-color: var(--ok);
 }
 
+.ctrl-hint {
+  font-size: 10px;
+  color: var(--text-dim);
+  margin-left: 4px;
+  font-weight: 500;
+}
+
+input[type="range"]:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+input[type="range"]:disabled::-webkit-slider-thumb {
+  cursor: not-allowed;
+  transform: none;
+}
+
 input[type="range"]::-webkit-slider-thumb:hover {
   transform: scale(1.18);
 }
@@ -573,9 +590,8 @@ input[type="range"]::-webkit-slider-thumb:hover {
 }
 
 .metric-k {
-  font-size: 10px;
+  font-size: 10.5px;
   color: var(--text-dim);
-  text-transform: uppercase;
 }
 
 .metric-v {

@@ -120,6 +120,9 @@
 
     const showGFL = viewMode !== "gfm";
     const showGFM = viewMode !== "gfl";
+    const isDroop = sim.gfm && sim.gfm.variant === "droop_dvc";
+    const gfmTag = isDroop ? "GFM (Droop)" : "GFM (VSG)";
+    const gfmTitleTag = isDroop ? "GFM/Droop" : "GFM/VSG";
 
     const padL = 54, padR = 16, padT = 10, padB = 22;
     const pw = w - padL - padR;
@@ -131,8 +134,8 @@
       const tracks = [
         {
           title: lang === "zh"
-            ? (viewMode === "gfl" ? "GFL 三相并网点电压 v_abc (pu)" : "GFM/VSG 三相并网点电压 v_abc (pu)")
-            : (viewMode === "gfl" ? "GFL 3-Phase PCC Voltage v_abc (pu)" : "GFM/VSG 3-Phase PCC Voltage v_abc (pu)"),
+            ? (viewMode === "gfl" ? "GFL 三相并网点电压 v_abc (pu)" : `${gfmTitleTag} 三相并网点电压 v_abc (pu)`)
+            : (viewMode === "gfl" ? "GFL 3-Phase PCC Voltage v_abc (pu)" : `${gfmTitleTag} 3-Phase PCC Voltage v_abc (pu)`),
           series: viewMode === "gfl"
             ? [
                 { y: hist.va_gfl, c: COLORS.phaseA, label: "Va" },
@@ -148,8 +151,8 @@
         },
         {
           title: lang === "zh"
-            ? (viewMode === "gfl" ? "GFL 三相入网电流 i_abc (pu)" : "GFM/VSG 三相入网电流 i_abc (pu)")
-            : (viewMode === "gfl" ? "GFL 3-Phase Grid Current i_abc (pu)" : "GFM/VSG 3-Phase Grid Current i_abc (pu)"),
+            ? (viewMode === "gfl" ? "GFL 三相入网电流 i_abc (pu)" : `${gfmTitleTag} 三相入网电流 i_abc (pu)`)
+            : (viewMode === "gfl" ? "GFL 3-Phase Grid Current i_abc (pu)" : `${gfmTitleTag} 3-Phase Grid Current i_abc (pu)`),
           series: viewMode === "gfl"
             ? [
                 { y: hist.ia_gfl, c: COLORS.phaseA, label: "Ia" },
@@ -200,7 +203,7 @@
         series: [
           { y: hist.f_grid, c: COLORS.gridRef, label: "f_grid", w: 1.2, dash: [4, 4] },
           ...(showGFL ? [{ y: hist.f_gfl, c: COLORS.gfl, label: "GFL (PLL)", w: 1.8 }] : []),
-          ...(showGFM ? [{ y: hist.f_gfm, c: COLORS.gfm, label: "GFM (VSG)", w: 2.0 }] : []),
+          ...(showGFM ? [{ y: hist.f_gfm, c: COLORS.gfm, label: gfmTag, w: 2.0 }] : []),
         ],
       },
       {
@@ -628,11 +631,12 @@
       const vg = rot(M.v_gD, M.v_gQ);
       drawArrow(vg[0], vg[1], COLORS.gridRef, "Vg", 2.0);
     }
+    const gfmEmfLabel = sim.gfm && sim.gfm.variant === "droop_dvc" ? "E_gfm" : "E_vsg";
     if (showGFM && M && !sim.gfmDiverged) {
       const ev = rot(M.e_D, M.e_Q);
       const vp = rot(M.v_pD, M.v_pQ);
       const ig = rot(M.i_gD, M.i_gQ);
-      drawArrow(ev[0], ev[1], COLORS.gfm, "E_vsg", 2.4);
+      drawArrow(ev[0], ev[1], COLORS.gfm, gfmEmfLabel, 2.4);
       drawArrow(vp[0], vp[1], "rgba(56, 189, 248, 0.72)", "", 1.7);
       drawArrow(ig[0], ig[1], COLORS.gfm, "", 1.5, [4, 3]);
     }
@@ -647,7 +651,7 @@
     const legendItems = [
       { c: COLORS.gridRef, txt: "── Vg (Grid)" },
       ...(showGFM ? [
-        { c: COLORS.gfm, txt: "── E_vsg / Vp" },
+        { c: COLORS.gfm, txt: `── ${gfmEmfLabel} / Vp` },
         { c: COLORS.gfmSoft, txt: "╌╌ I_gfm" },
       ] : []),
       ...(showGFL ? [
@@ -682,7 +686,7 @@
     } else if (tabMode === "poles") {
       _drawEigenvaluePlane(ctx, w, h, anGFL, anGFM, showGFL, showGFM, lang);
     } else if (tabMode === "heatmap") {
-      _drawStabilityHeatmap(canvas, ctx, w, h, opts.heatmap, opts.sim, opts.hoverPt, lang);
+      _drawStabilityHeatmap(canvas, ctx, w, h, opts.heatmap, opts.sim, opts.hoverPt, lang, opts.heatmapStale);
     } else {
       _drawGeneralizedNyquist(ctx, w, h, anGFL, anGFM, showGFL, showGFM, lang);
     }
@@ -1125,7 +1129,7 @@
     return `rgb(${r},${g},${b})`;
   }
 
-  function _drawStabilityHeatmap(canvas, ctx, w, h, hm, sim, hoverPt, lang) {
+  function _drawStabilityHeatmap(canvas, ctx, w, h, hm, sim, hoverPt, lang, isStale) {
     const padL = 50, padR = 16, padT = 26, padB = 30;
     const pw = w - padL - padR;
     const ph = h - padT - padB;
@@ -1250,6 +1254,23 @@
       ctx.fillStyle = "#f8fafc";
       ctx.textAlign = "left"; ctx.textBaseline = "middle";
       ctx.fillText(msg, bx + 5, by + 9);
+      ctx.restore();
+    }
+
+    // Stale-recomputing indicator badge (keeps previous map visible during 150ms debounce)
+    if (isStale) {
+      const lbl = lang === "zh" ? "重算中..." : "Updating...";
+      ctx.save();
+      ctx.font = "600 10px 'JetBrains Mono', Consolas, monospace";
+      const tw = ctx.measureText(lbl).width;
+      ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+      ctx.strokeStyle = COLORS.warn;
+      ctx.fillRect(padL + pw - tw - 16, padT + 6, tw + 10, 18);
+      ctx.strokeRect(padL + pw - tw - 16, padT + 6, tw + 10, 18);
+      ctx.fillStyle = COLORS.warn;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(lbl, padL + pw - tw - 11, padT + 15);
       ctx.restore();
     }
 

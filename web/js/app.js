@@ -44,6 +44,9 @@
       var_vsg: "VSG 虚拟导纳",
       var_droop: "P-f 下垂直控",
       lbl_j: "虚拟惯量 J = 2H (s)",
+      hint_j_na: "(下垂模式不适用)",
+      hm_gfm: "GFM 相图",
+      page_title: "WeakGrid-GFM Lab — 弱电网与构网型逆变器失稳实验室",
       lbl_d: "虚拟阻尼系数 D (pu)",
       lbl_xv: "虚拟同步电抗 X_v (pu)",
       lbl_kq: "Q-V 下垂系数 k_q",
@@ -101,6 +104,9 @@
       var_vsg: "VSG Virtual Adm",
       var_droop: "P-f Droop DVC",
       lbl_j: "Virtual Inertia J = 2H (s)",
+      hint_j_na: "(N/A in Droop)",
+      hm_gfm: "GFM Map",
+      page_title: "WeakGrid-GFM Lab — Weak Grid & GFM/VSG Instability Lab",
       lbl_d: "Virtual Damping D (pu)",
       lbl_xv: "Virtual Reactance X_v (pu)",
       lbl_kq: "Q-V Droop Gain k_q",
@@ -138,9 +144,11 @@
     stabTab: "nyquist",    // nyquist | bode | poles | heatmap
     heatmapKind: "gfl_scr_pll", // gfl_scr_pll | gfm_map
     heatmap: null,
+    heatmapStale: false,
     heatmapHover: null,
     portraitMode: "phase", // phase | pdelta
     currentPreset: "weak_pll_instability",
+    preTripScr: null,
     anGFL: null,
     anGFM: null,
   };
@@ -161,6 +169,14 @@
       if (dict[k]) el.textContent = dict[k];
     });
     $("btnLang").textContent = state.lang === "zh" ? "EN" : "中文";
+    document.documentElement.lang = state.lang === "zh" ? "zh-CN" : "en";
+    if (dict.page_title) document.title = dict.page_title;
+    const zhBody = $("theoryBodyZh");
+    const enBody = $("theoryBodyEn");
+    if (zhBody && enBody) {
+      zhBody.hidden = state.lang !== "zh";
+      enBody.hidden = state.lang === "zh";
+    }
     const noticeBanner = $("exportNoticeBanner");
     if (noticeBanner && noticeBanner.classList.contains("active")) {
       $("exportNoticeText").textContent = dict.export_no_trigger_hint;
@@ -213,11 +229,15 @@
 
     // Sync GFM variant segmented button & inertia slider state
     const v = m.variant || "vsg_va";
+    const isDroop = v === "droop_dvc";
     $("gfmVariantSeg").querySelectorAll("button").forEach((b) => {
       b.classList.toggle("active", b.getAttribute("data-val") === v);
     });
-    $("row_j").style.opacity = v === "droop_dvc" ? "0.42" : "1";
-    $("kpiGFMTitle").textContent = v === "droop_dvc" ? "GFM / Droop-DVC" : "GFM / VSG";
+    $("sl_j").disabled = isDroop;
+    $("row_j").style.opacity = isDroop ? "0.48" : "1";
+    const jHint = $("hint_j_na");
+    if (jHint) jHint.style.display = isDroop ? "inline" : "none";
+    $("kpiGFMTitle").textContent = isDroop ? "GFM / Droop-DVC" : "GFM / VSG";
   }
 
   function activeLargeSignalReasons() {
@@ -229,7 +249,7 @@
       if (L.v_sat) tags.push("GFL-V_max");
     }
     if (state.viewMode !== "gfl" && M && !sim.gfmDiverged) {
-      if (M.vi_active) tags.push("GFM-VI限流");
+      if (M.vi_active) tags.push(state.lang === "zh" ? "GFM-VI限流" : "GFM-VI Limit");
       if (M.i_sat && !M.vi_active) tags.push("GFM-I_max");
       if (M.v_sat) tags.push("GFM-V_max");
     }
@@ -260,6 +280,7 @@
       cvStability, state.anGFL, state.anGFM, state.viewMode, state.stabTab, state.lang,
       {
         heatmap: state.heatmap,
+        heatmapStale: state.heatmapStale,
         sim,
         hoverPt: state.heatmapHover,
         largeSignalActive: isLargeSignalActive(),
@@ -267,13 +288,35 @@
     );
   }
 
+  let heatmapTimer = null;
   function recomputeHeatmapIfVisible() {
+    if (heatmapTimer) {
+      clearTimeout(heatmapTimer);
+      heatmapTimer = null;
+    }
     if (state.stabTab === "heatmap") {
       state.heatmap = P.computeStabilityHeatmap(state.heatmapKind, sim.grid, sim.gfl, sim.gfm);
+      state.heatmapStale = false;
       drawStabilityNow();
     } else {
       state.heatmap = null;
+      state.heatmapStale = false;
     }
+  }
+
+  function markHeatmapStale() {
+    if (state.stabTab !== "heatmap") {
+      state.heatmap = null;
+      state.heatmapStale = false;
+      return;
+    }
+    state.heatmapStale = true;
+    drawStabilityNow();
+    if (heatmapTimer) clearTimeout(heatmapTimer);
+    heatmapTimer = setTimeout(() => {
+      heatmapTimer = null;
+      recomputeHeatmapIfVisible();
+    }, 150);
   }
 
   let analysisTimer = null;
@@ -283,9 +326,10 @@
       state.anGFM = P.analyzeSmallSignal("gfm", sim.grid, sim.gfm);
       updateStabilityKPIs();
       if (refreshMap && state.stabTab === "heatmap") {
-        state.heatmap = P.computeStabilityHeatmap(state.heatmapKind, sim.grid, sim.gfl, sim.gfm);
+        recomputeHeatmapIfVisible();
+      } else {
+        drawStabilityNow();
       }
-      drawStabilityNow();
     };
     if (analysisTimer) clearTimeout(analysisTimer);
     if (immediate) run();
@@ -296,6 +340,7 @@
     const pr = P.PRESETS[key];
     if (!pr) return;
     state.currentPreset = key;
+    state.preTripScr = null;
     const keepVariant = sim.gfm.variant || "vsg_va";
     Object.assign(sim.grid, P.defaultGrid(), pr.grid);
     Object.assign(sim.gfl, P.defaultGFL(), pr.gfl);
@@ -413,15 +458,14 @@
     state.stabTab = v;
     $("heatmapKindSeg").style.display = v === "heatmap" ? "inline-flex" : "none";
     cvStability.style.cursor = v === "heatmap" ? "crosshair" : "default";
-    if (v === "heatmap" && !state.heatmap) {
-      state.heatmap = P.computeStabilityHeatmap(state.heatmapKind, sim.grid, sim.gfl, sim.gfm);
+    if (v === "heatmap" && (!state.heatmap || state.heatmapStale)) {
+      recomputeHeatmapIfVisible();
     }
     renderAll();
   });
   bindSegmented("heatmapKindSeg", (v) => {
     state.heatmapKind = v;
-    state.heatmap = P.computeStabilityHeatmap(v, sim.grid, sim.gfl, sim.gfm);
-    drawStabilityNow();
+    recomputeHeatmapIfVisible();
   });
   bindSegmented("gfmVariantSeg", (v) => {
     sim.gfm.variant = v;
@@ -433,19 +477,23 @@
   });
   bindSegmented("portraitSeg", (v) => { state.portraitMode = v; renderAll(); });
 
-  bindSlider("sl_scr", "val_scr", (v) => v.toFixed(2), (v) => { sim.grid.scr = v; });
-  bindSlider("sl_xr", "val_xr", (v) => v.toFixed(1), (v) => { sim.grid.xr_ratio = v; state.heatmap = null; });
-  bindSlider("sl_pref", "val_pref", (v) => v.toFixed(2), (v) => { sim.gfl.p_ref = v; sim.gfm.p_ref = v; state.heatmap = null; });
-  bindSlider("sl_qref", "val_qref", (v) => v.toFixed(2), (v) => { sim.gfl.q_ref = v; sim.gfm.q_ref = v; state.heatmap = null; });
+  bindSlider("sl_scr", "val_scr", (v) => v.toFixed(2), (v) => {
+    sim.grid.scr = v;
+    state.preTripScr = null;
+    if (state.heatmapKind === "gfm_map" && sim.gfm.variant !== "droop_dvc") markHeatmapStale();
+  });
+  bindSlider("sl_xr", "val_xr", (v) => v.toFixed(1), (v) => { sim.grid.xr_ratio = v; markHeatmapStale(); });
+  bindSlider("sl_pref", "val_pref", (v) => v.toFixed(2), (v) => { sim.gfl.p_ref = v; sim.gfm.p_ref = v; markHeatmapStale(); });
+  bindSlider("sl_qref", "val_qref", (v) => v.toFixed(2), (v) => { sim.gfl.q_ref = v; sim.gfm.q_ref = v; markHeatmapStale(); });
 
   bindSlider("sl_j", "val_j", (v) => v.toFixed(1) + " s", (v) => { sim.gfm.j_virt = v; });
   bindSlider("sl_d", "val_d", (v) => v.toFixed(1), (v) => { sim.gfm.d_virt = v; });
-  bindSlider("sl_xv", "val_xv", (v) => v.toFixed(2), (v) => { sim.gfm.x_v = v; state.heatmap = null; });
-  bindSlider("sl_kq", "val_kq", (v) => v.toFixed(2), (v) => { sim.gfm.k_q = v; state.heatmap = null; });
+  bindSlider("sl_xv", "val_xv", (v) => v.toFixed(2), (v) => { sim.gfm.x_v = v; markHeatmapStale(); });
+  bindSlider("sl_kq", "val_kq", (v) => v.toFixed(2), (v) => { sim.gfm.k_q = v; markHeatmapStale(); });
 
   bindSlider("sl_fpll", "val_fpll", (v) => v.toFixed(1) + " Hz", (v) => { sim.gfl.f_pll = v; });
-  bindSlider("sl_zpll", "val_zpll", (v) => v.toFixed(2), (v) => { sim.gfl.zeta_pll = v; state.heatmap = null; });
-  bindSlider("sl_kff", "val_kff", (v) => v.toFixed(2), (v) => { sim.gfl.k_ff = v; state.heatmap = null; });
+  bindSlider("sl_zpll", "val_zpll", (v) => v.toFixed(2), (v) => { sim.gfl.zeta_pll = v; markHeatmapStale(); });
+  bindSlider("sl_kff", "val_kff", (v) => v.toFixed(2), (v) => { sim.gfl.k_ff = v; markHeatmapStale(); });
 
   // Interactive Hover + Click-to-Jump on Stability Heatmap
   function heatmapCoordsFromEvent(e) {
@@ -510,30 +558,47 @@
   });
 
   $("btnReset").addEventListener("click", () => {
+    if (state.preTripScr !== null) {
+      sim.grid.scr = state.preTripScr;
+      state.preTripScr = null;
+      syncSlidersFromSim();
+    }
     sim.reset();
-    scheduleSmallSignalAnalysis(true);
+    scheduleSmallSignalAnalysis(true, false);
     renderAll();
   });
 
+  function ensureRunningForDisturbance() {
+    if (!state.running) {
+      state.running = true;
+      updatePlayPauseButton();
+    }
+  }
+
   // One-click disturbance buttons
   $("btnFaultSag").addEventListener("click", () => {
+    ensureRunningForDisturbance();
     sim.injectEvent({ kind: "sag", duration: 0.25, v_sag: 0.20 });
   });
   $("btnFaultPhase").addEventListener("click", () => {
+    ensureRunningForDisturbance();
     sim.injectEvent({ kind: "phase_jump", phase_deg: -35.0 });
   });
   $("btnFaultFreq").addEventListener("click", () => {
+    ensureRunningForDisturbance();
     sim.injectEvent({ kind: "freq_drop", df_hz: -0.5, rocof_hz_s: -1.5 });
   });
   $("btnFaultPstep").addEventListener("click", () => {
+    ensureRunningForDisturbance();
     sim.injectEvent({ kind: "p_step", dp_step: 0.20 });
   });
   $("btnFaultScrDrop").addEventListener("click", () => {
+    ensureRunningForDisturbance();
+    if (state.preTripScr === null) state.preTripScr = sim.grid.scr;
     sim.grid.scr = 1.40;
-    $("sl_scr").value = 1.40;
-    $("val_scr").textContent = "1.40";
+    syncSlidersFromSim();
     sim.eventMarkers.push({ t: sim.t, kind: "scr_drop" });
-    scheduleSmallSignalAnalysis(true);
+    scheduleSmallSignalAnalysis(true, false);
   });
 
   // CSV Export (GFL / GFM paired for TraceLab CSV, individual, or combined twin)
@@ -635,7 +700,10 @@
   });
 
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") closeCsvMenu();
+    if (e.key === "Escape") {
+      closeCsvMenu();
+      $("theoryModal").classList.remove("open");
+    }
   });
 
   // Reproducible Case JSON Export / Import (weak-grid-lab/case/v1)
