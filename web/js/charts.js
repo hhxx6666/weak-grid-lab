@@ -10,21 +10,22 @@
   "use strict";
 
   const COLORS = {
-    bg: "#0a0f17",
-    bgPanel: "#0d1420",
+    bg: "#0e1116",
+    bgPanel: "#131820",
+    headerBar: "#181e28",
     grid: "rgba(148, 163, 184, 0.11)",
     gridMajor: "rgba(148, 163, 184, 0.22)",
     axis: "rgba(148, 163, 184, 0.45)",
-    text: "#cbd5e1",
-    textDim: "#64748b",
-    gfm: "#38bdf8",       // Cyan-blue for Grid-Forming / VSG
-    gfmSoft: "rgba(56, 189, 248, 0.45)",
-    gfl: "#fb923c",       // Amber-orange for Grid-Following
-    gflSoft: "rgba(251, 146, 60, 0.45)",
-    gridRef: "#34d399",   // Emerald for Grid reference
-    danger: "#f43f5e",    // Crimson for instability / fault / limits
+    text: "#d7dfe9",
+    textDim: "#7c8aa0",
+    gfm: "#38bdf8",
+    gfmSoft: "rgba(56, 189, 248, 0.72)",
+    gfl: "#f59e0b",
+    gflSoft: "rgba(245, 158, 11, 0.74)",
+    gridRef: "#34d399",
+    danger: "#f43f5e",
     dangerFill: "rgba(244, 63, 94, 0.11)",
-    warn: "#facc15",
+    warn: "#eab308",
     phaseA: "#f87171",
     phaseB: "#34d399",
     phaseC: "#60a5fa",
@@ -109,34 +110,128 @@
     ctx.restore();
   }
 
+  function findNearestIndex(arr, target) {
+    let lo = 0;
+    let hi = arr.length - 1;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (arr[mid] < target) lo = mid;
+      else hi = mid;
+    }
+    return Math.abs(arr[lo] - target) <= Math.abs(arr[hi] - target) ? lo : hi;
+  }
+
+  function drawTooltipBox(ctx, lines, anchorX, anchorY, minX, maxX, minY, maxY, borderColor) {
+    ctx.save();
+    ctx.font = "600 10px 'JetBrains Mono', Consolas, monospace";
+    let maxW = 0;
+    for (const ln of lines) {
+      const tw = ctx.measureText(ln.text).width;
+      if (tw > maxW) maxW = tw;
+    }
+    const padX = 7;
+    const padY = 5;
+    const lineH = 14;
+    const bw = maxW + padX * 2;
+    const bh = lines.length * lineH + padY * 2 - 2;
+    let bx = anchorX + 10;
+    if (bx + bw > maxX - 4) bx = anchorX - bw - 10;
+    bx = Math.max(minX + 4, Math.min(maxX - bw - 4, bx));
+    let by = anchorY - bh * 0.5;
+    by = Math.max(minY + 4, Math.min(maxY - bh - 4, by));
+
+    ctx.fillStyle = "rgba(14, 17, 22, 0.94)";
+    ctx.strokeStyle = borderColor || "#38bdf8";
+    ctx.lineWidth = 1;
+    ctx.fillRect(bx, by, bw, bh);
+    ctx.strokeRect(bx, by, bw, bh);
+
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    lines.forEach((ln, idx) => {
+      ctx.fillStyle = ln.color || "#e4e9f1";
+      ctx.fillText(ln.text, bx + padX, by + padY + idx * lineH);
+    });
+    ctx.restore();
+  }
+
   // -------------------------------------------------------------------------
   // 1. Real-Time Multi-Channel Oscilloscope
   // -------------------------------------------------------------------------
-  function drawOscilloscope(canvas, sim, viewMode, scopeMode, lang) {
+  function drawOscilloscope(canvas, sim, viewMode, scopeMode, lang, opts) {
     const { ctx, w, h } = prepCanvas(canvas);
     const hist = sim.history;
     const n = hist.t.length;
     if (n < 2) return;
 
+    const cfg = opts || {};
     const showGFL = viewMode !== "gfm";
     const showGFM = viewMode !== "gfl";
+    const showQ = cfg.showQ !== false;
+    const showIg = cfg.showIg !== false;
     const isDroop = sim.gfm && sim.gfm.variant === "droop_dvc";
     const gfmTag = isDroop ? "GFM (Droop)" : "GFM (VSG)";
     const gfmTitleTag = isDroop ? "GFM/Droop" : "GFM/VSG";
 
-    const padL = 54, padR = 16, padT = 10, padB = 22;
+    const padL = 52;
+    const padR = 14;
+    const padT = 8;
+    const padB = 20;
     const pw = w - padL - padR;
 
+    const drawScopeCrosshair = (tracksInfo, tMin, tMax) => {
+      if (cfg.hoverX === null || cfg.hoverX === undefined) return;
+      if (cfg.hoverX < padL || cfg.hoverX > padL + pw) return;
+      const tSpan = Math.max(tMax - tMin, 1e-6);
+      const tCursor = tMin + ((cfg.hoverX - padL) / pw) * tSpan;
+      const idx = findNearestIndex(hist.t, tCursor);
+      const tActual = hist.t[idx];
+      if (tActual < tMin - 1e-4 || tActual > tMax + 1e-4) return;
+      const cx = padL + ((tActual - tMin) / tSpan) * pw;
+
+      ctx.save();
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.42)";
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(cx, padT);
+      ctx.lineTo(cx, h - padB);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const tipLines = [{ text: `t = ${tActual.toFixed(3)} s`, color: "#e4e9f1" }];
+      for (const ti of tracksInfo) {
+        const [yMin, yMax] = ti.tr.range;
+        const ySpan = Math.max(yMax - yMin, 1e-9);
+        for (const s of ti.tr.series) {
+          const val = s.y[idx];
+          if (!Number.isFinite(val)) continue;
+          const py = ti.plotY + (1.0 - (val - yMin) / ySpan) * ti.plotH;
+          if (py >= ti.plotY && py <= ti.plotY + ti.plotH) {
+            ctx.fillStyle = s.c;
+            ctx.beginPath();
+            ctx.arc(cx, py, 2.8, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          if (s.label !== "f_grid") {
+            tipLines.push({ text: `${s.label}: ${val.toFixed(2)}`, color: s.c });
+          }
+        }
+      }
+      ctx.restore();
+      drawTooltipBox(ctx, tipLines, cx, padT + (h - padT - padB) * 0.35, padL, padL + pw, padT, h - padB, "#475569");
+    };
+
     if (scopeMode === "abc") {
-      // Zoomed 3-phase instantaneous waveforms over last 0.16 s (8 cycles at 50 Hz)
+      const useGfl = viewMode === "gfl" || (viewMode === "twin" && cfg.abcSource === "gfl");
       const tMax = hist.t[n - 1];
       const tMin = Math.max(hist.t[0], tMax - 0.16);
       const tracks = [
         {
           title: lang === "zh"
-            ? (viewMode === "gfl" ? "GFL 三相并网点电压 v_abc (pu)" : `${gfmTitleTag} 三相并网点电压 v_abc (pu)`)
-            : (viewMode === "gfl" ? "GFL 3-Phase PCC Voltage v_abc (pu)" : `${gfmTitleTag} 3-Phase PCC Voltage v_abc (pu)`),
-          series: viewMode === "gfl"
+            ? (useGfl ? "GFL 三相并网点电压 v_abc (pu)" : `${gfmTitleTag} 三相并网点电压 v_abc (pu)`)
+            : (useGfl ? "GFL 3-Phase PCC Voltage v_abc (pu)" : `${gfmTitleTag} 3-Phase PCC Voltage v_abc (pu)`),
+          series: useGfl
             ? [
                 { y: hist.va_gfl, c: COLORS.phaseA, label: "Va" },
                 { y: hist.vb_gfl, c: COLORS.phaseB, label: "Vb" },
@@ -151,9 +246,9 @@
         },
         {
           title: lang === "zh"
-            ? (viewMode === "gfl" ? "GFL 三相入网电流 i_abc (pu)" : `${gfmTitleTag} 三相入网电流 i_abc (pu)`)
-            : (viewMode === "gfl" ? "GFL 3-Phase Grid Current i_abc (pu)" : `${gfmTitleTag} 3-Phase Grid Current i_abc (pu)`),
-          series: viewMode === "gfl"
+            ? (useGfl ? "GFL 三相入网电流 i_abc (pu)" : `${gfmTitleTag} 三相入网电流 i_abc (pu)`)
+            : (useGfl ? "GFL 3-Phase Grid Current i_abc (pu)" : `${gfmTitleTag} 3-Phase Grid Current i_abc (pu)`),
+          series: useGfl
             ? [
                 { y: hist.ia_gfl, c: COLORS.phaseA, label: "Ia" },
                 { y: hist.ib_gfl, c: COLORS.phaseB, label: "Ib" },
@@ -167,12 +262,15 @@
           range: [-1.6, 1.6],
         },
       ];
-      const gap = 14;
+      const gap = 10;
       const th = (h - padT - padB - gap) / 2;
+      const infos = [];
       tracks.forEach((tr, idx) => {
         const y0 = padT + idx * (th + gap);
-        _drawScopeTrack(ctx, hist.t, tr, padL, y0, pw, th, tMin, tMax, sim.eventMarkers, idx === 1);
+        const geo = _drawScopeTrack(ctx, hist.t, tr, padL, y0, pw, th, tMin, tMax, sim.eventMarkers, idx === 1);
+        infos.push({ tr, plotY: geo.plotY, plotH: geo.plotH });
       });
+      drawScopeCrosshair(infos, tMin, tMax);
       return;
     }
 
@@ -184,21 +282,33 @@
     const fArrs = [hist.f_grid];
     if (showGFL) fArrs.push(hist.f_gfl);
     if (showGFM) fArrs.push(hist.f_gfm);
-    const fRange = niceRange(fArrs, 0.8, 0.15, fNom - 8.0, fNom + 8.0);
+    const fRange = niceRange(fArrs, 0.8, 0.14, fNom - 26.0, fNom + 27.0);
 
     const pArrs = [];
-    if (showGFL) pArrs.push(hist.p_gfl, hist.q_gfl);
-    if (showGFM) pArrs.push(hist.p_gfm, hist.q_gfm);
-    const pRange = niceRange(pArrs, 0.8, 0.14, -1.6, 2.2);
+    if (showGFL) {
+      pArrs.push(hist.p_gfl);
+      if (showQ) pArrs.push(hist.q_gfl);
+    }
+    if (showGFM) {
+      pArrs.push(hist.p_gfm);
+      if (showQ) pArrs.push(hist.q_gfm);
+    }
+    const pRange = niceRange(pArrs, 0.8, 0.14, -1.8, 2.2);
 
     const vArrs = [];
-    if (showGFL) vArrs.push(hist.vp_gfl, hist.ig_gfl);
-    if (showGFM) vArrs.push(hist.vp_gfm, hist.ig_gfm);
+    if (showGFL) {
+      vArrs.push(hist.vp_gfl);
+      if (showIg) vArrs.push(hist.ig_gfl);
+    }
+    if (showGFM) {
+      vArrs.push(hist.vp_gfm);
+      if (showIg) vArrs.push(hist.ig_gfm);
+    }
     const vRange = niceRange(vArrs, 0.7, 0.14, 0.0, 2.5);
 
     const tracks = [
       {
-        title: lang === "zh" ? "CH1  频率动态 f (Hz)" : "CH1  Frequency f (Hz)",
+        title: lang === "zh" ? "CH1  频率 f (Hz)" : "CH1  Frequency f (Hz)",
         range: fRange,
         series: [
           { y: hist.f_grid, c: COLORS.gridRef, label: "f_grid", w: 1.2, dash: [4, 4] },
@@ -207,53 +317,73 @@
         ],
       },
       {
-        title: lang === "zh" ? "CH2  有功功率 P (实线) / 无功功率 Q (虚线) (pu)" : "CH2  Active P (solid) / Reactive Q (dashed) (pu)",
+        title: showQ
+          ? (lang === "zh" ? "CH2  有功 P (实) / 无功 Q (虚) (pu)" : "CH2  Active P (solid) / Q (dashed) (pu)")
+          : (lang === "zh" ? "CH2  有功功率 P (pu)" : "CH2  Active Power P (pu)"),
         range: pRange,
         series: [
-          ...(showGFL ? [{ y: hist.q_gfl, c: COLORS.gflSoft, label: "Q_gfl", w: 1.3, dash: [4, 3] }] : []),
-          ...(showGFM ? [{ y: hist.q_gfm, c: COLORS.gfmSoft, label: "Q_gfm", w: 1.3, dash: [4, 3] }] : []),
+          ...(showQ && showGFL ? [{ y: hist.q_gfl, c: COLORS.gflSoft, label: "Q_gfl", w: 1.3, dash: [4, 3] }] : []),
+          ...(showQ && showGFM ? [{ y: hist.q_gfm, c: COLORS.gfmSoft, label: "Q_gfm", w: 1.3, dash: [4, 3] }] : []),
           ...(showGFL ? [{ y: hist.p_gfl, c: COLORS.gfl, label: "P_gfl", w: 1.8 }] : []),
           ...(showGFM ? [{ y: hist.p_gfm, c: COLORS.gfm, label: "P_gfm", w: 2.0 }] : []),
         ],
       },
       {
-        title: lang === "zh" ? "CH3  并网点电压 V_pcc (实线) / 电流 I_g (虚线) (pu)" : "CH3  PCC Voltage V_pcc (solid) / Current I_g (dashed) (pu)",
+        title: showIg
+          ? (lang === "zh" ? "CH3  电压 V_pcc (实) / 电流 I_g (虚) (pu)" : "CH3  Voltage V_pcc (solid) / I_g (dashed) (pu)")
+          : (lang === "zh" ? "CH3  并网点电压 V_pcc (pu)" : "CH3  PCC Voltage V_pcc (pu)"),
         range: vRange,
-        refLine: { y: sim.gfm.i_max, label: "I_max", color: "rgba(244,63,94,0.55)" },
+        refLine: showIg ? { y: sim.gfm.i_max, label: "I_max", color: "rgba(244,63,94,0.62)" } : null,
         series: [
-          ...(showGFL ? [{ y: hist.ig_gfl, c: COLORS.gflSoft, label: "I_gfl", w: 1.3, dash: [4, 3] }] : []),
-          ...(showGFM ? [{ y: hist.ig_gfm, c: COLORS.gfmSoft, label: "I_gfm", w: 1.3, dash: [4, 3] }] : []),
+          ...(showIg && showGFL ? [{ y: hist.ig_gfl, c: COLORS.gflSoft, label: "I_gfl", w: 1.3, dash: [4, 3] }] : []),
+          ...(showIg && showGFM ? [{ y: hist.ig_gfm, c: COLORS.gfmSoft, label: "I_gfm", w: 1.3, dash: [4, 3] }] : []),
           ...(showGFL ? [{ y: hist.vp_gfl, c: COLORS.gfl, label: "V_gfl", w: 1.8 }] : []),
           ...(showGFM ? [{ y: hist.vp_gfm, c: COLORS.gfm, label: "V_gfm", w: 2.0 }] : []),
         ],
       },
     ];
 
-    const gap = 10;
+    const gap = 8;
     const th = (h - padT - padB - 2 * gap) / 3;
+    const infos = [];
     tracks.forEach((tr, idx) => {
       const y0 = padT + idx * (th + gap);
-      _drawScopeTrack(ctx, hist.t, tr, padL, y0, pw, th, tMin, tMax, sim.eventMarkers, idx === 2);
+      const geo = _drawScopeTrack(ctx, hist.t, tr, padL, y0, pw, th, tMin, tMax, sim.eventMarkers, idx === 2);
+      infos.push({ tr, plotY: geo.plotY, plotH: geo.plotH });
     });
+    drawScopeCrosshair(infos, tMin, tMax);
   }
 
   function _drawScopeTrack(ctx, ts, tr, x0, y0, pw, ph, tMin, tMax, markers, showTimeAxis) {
     const [yMin, yMax] = tr.range;
-    // Panel background
+    const hdrH = 17;
+    const plotY = y0 + hdrH;
+    const plotH = Math.max(24, ph - hdrH);
+
+    // Track header strip (prevents waveform curves from colliding with title or legend)
+    ctx.fillStyle = COLORS.headerBar;
+    ctx.fillRect(x0, y0, pw, hdrH);
     ctx.fillStyle = COLORS.bgPanel;
-    ctx.fillRect(x0, y0, pw, ph);
+    ctx.fillRect(x0, plotY, pw, plotH);
+
+    // Outer border & header separator
     ctx.strokeStyle = COLORS.gridMajor;
     ctx.lineWidth = 1;
     ctx.strokeRect(x0, y0, pw, ph);
+    ctx.strokeStyle = COLORS.grid;
+    ctx.beginPath();
+    ctx.moveTo(x0, plotY);
+    ctx.lineTo(x0 + pw, plotY);
+    ctx.stroke();
 
-    // Horizontal grid + y ticks
-    ctx.font = "10px 'JetBrains Mono', Consolas, monospace";
+    // Horizontal grid + y ticks strictly inside [plotY, plotY + plotH]
+    ctx.font = "9.5px 'JetBrains Mono', Consolas, monospace";
     ctx.textAlign = "right";
     ctx.textBaseline = "middle";
     const nYTicks = 3;
     for (let i = 0; i <= nYTicks; i++) {
       const frac = i / nYTicks;
-      const py = y0 + (1 - frac) * ph;
+      const py = plotY + (1 - frac) * plotH;
       const val = yMin + frac * (yMax - yMin);
       ctx.strokeStyle = COLORS.grid;
       ctx.beginPath();
@@ -262,7 +392,7 @@
       ctx.stroke();
 
       ctx.fillStyle = COLORS.textDim;
-      ctx.fillText(val.toFixed(Math.abs(yMax - yMin) < 2 ? 2 : 1), x0 - 6, py);
+      ctx.fillText(val.toFixed(Math.abs(yMax - yMin) < 2 ? 2 : 1), x0 - 5, py);
     }
 
     // Vertical time grid
@@ -272,8 +402,8 @@
       const px = x0 + frac * pw;
       ctx.strokeStyle = COLORS.grid;
       ctx.beginPath();
-      ctx.moveTo(px, y0);
-      ctx.lineTo(px, y0 + ph);
+      ctx.moveTo(px, plotY);
+      ctx.lineTo(px, plotY + plotH);
       ctx.stroke();
       if (showTimeAxis) {
         const tv = tMin + frac * (tMax - tMin);
@@ -286,7 +416,7 @@
 
     // Optional reference line (e.g. I_max)
     if (tr.refLine && tr.refLine.y > yMin && tr.refLine.y < yMax) {
-      const py = y0 + (1 - (tr.refLine.y - yMin) / (yMax - yMin)) * ph;
+      const py = plotY + (1 - (tr.refLine.y - yMin) / (yMax - yMin)) * plotH;
       ctx.save();
       ctx.strokeStyle = tr.refLine.color;
       ctx.setLineDash([3, 3]);
@@ -304,42 +434,44 @@
     // Event markers
     if (markers && markers.length) {
       ctx.save();
-      ctx.strokeStyle = "rgba(244, 63, 94, 0.55)";
+      ctx.strokeStyle = "rgba(244, 63, 94, 0.58)";
       ctx.setLineDash([3, 3]);
       ctx.lineWidth = 1.2;
       for (const mk of markers) {
         if (mk.t >= tMin && mk.t <= tMax) {
           const px = x0 + ((mk.t - tMin) / Math.max(tMax - tMin, 1e-6)) * pw;
           ctx.beginPath();
-          ctx.moveTo(px, y0);
-          ctx.lineTo(px, y0 + ph);
+          ctx.moveTo(px, plotY);
+          ctx.lineTo(px, plotY + plotH);
           ctx.stroke();
         }
       }
       ctx.restore();
     }
 
-    // Traces
+    // Traces clipped strictly inside plot area
     for (const s of tr.series) {
-      drawLineSeries(ctx, ts, s.y, x0, y0, pw, ph, tMin, tMax, yMin, yMax, s.c, s.w || 1.6, s.dash);
+      drawLineSeries(ctx, ts, s.y, x0, plotY, pw, plotH, tMin, tMax, yMin, yMax, s.c, s.w || 1.6, s.dash);
     }
 
-    // Title & mini legend
+    // Title & legend inside dedicated header strip
     ctx.fillStyle = COLORS.text;
-    ctx.font = "600 10.5px system-ui, -apple-system, sans-serif";
+    ctx.font = "600 10px system-ui, -apple-system, sans-serif";
     ctx.textAlign = "left";
-    ctx.textBaseline = "top";
-    ctx.fillText(tr.title, x0 + 6, y0 + 4);
+    ctx.textBaseline = "middle";
+    ctx.fillText(tr.title, x0 + 6, y0 + hdrH * 0.52);
 
     let lx = x0 + pw - 6;
-    ctx.font = "10px 'JetBrains Mono', Consolas, monospace";
+    ctx.font = "600 9.5px 'JetBrains Mono', Consolas, monospace";
     ctx.textAlign = "right";
     for (let i = tr.series.length - 1; i >= 0; i--) {
       const s = tr.series[i];
       ctx.fillStyle = s.c;
-      ctx.fillText(s.label, lx, y0 + 4);
-      lx -= ctx.measureText(s.label).width + 10;
+      ctx.fillText(s.label, lx, y0 + hdrH * 0.52);
+      lx -= ctx.measureText(s.label).width + 9;
     }
+
+    return { plotY, plotH };
   }
 
   // -------------------------------------------------------------------------
@@ -682,17 +814,17 @@
     const opts = extras || {};
 
     if (tabMode === "bode") {
-      _drawImpedanceBode(ctx, w, h, anGFL, anGFM, showGFL, showGFM, lang);
+      _drawImpedanceBode(ctx, w, h, anGFL, anGFM, showGFL, showGFM, lang, opts.stabHover);
     } else if (tabMode === "poles") {
-      _drawEigenvaluePlane(ctx, w, h, anGFL, anGFM, showGFL, showGFM, lang);
+      _drawEigenvaluePlane(ctx, w, h, anGFL, anGFM, showGFL, showGFM, lang, opts.stabHover);
     } else if (tabMode === "heatmap") {
       _drawStabilityHeatmap(canvas, ctx, w, h, opts.heatmap, opts.sim, opts.hoverPt, lang, opts.heatmapStale);
     } else {
-      _drawGeneralizedNyquist(ctx, w, h, anGFL, anGFM, showGFL, showGFM, lang);
+      _drawGeneralizedNyquist(ctx, w, h, anGFL, anGFM, showGFL, showGFM, lang, opts.stabHover);
     }
   }
 
-  function _drawGeneralizedNyquist(ctx, w, h, anGFL, anGFM, showGFL, showGFM, lang) {
+  function _drawGeneralizedNyquist(ctx, w, h, anGFL, anGFM, showGFL, showGFM, lang, stabHover) {
     const padL = 46, padR = 16, padT = 26, padB = 26;
     const pw = w - padL - padR;
     const ph = h - padT - padB;
@@ -819,9 +951,48 @@
         : "Generalized Nyquist Criterion (GFL: Zg·Ygfl | GFM: Yg·Zgfm)",
       padL, 6
     );
+
+    if (stabHover && stabHover.px >= padL && stabHover.px <= padL + pw && stabHover.py >= padT && stabHover.py <= padT + ph) {
+      let best = null;
+      const scan = (an, tag, col) => {
+        if (!an || !an.lam1 || !an.freqs_hz) return;
+        for (let i = 0; i < an.lam1.length; i++) {
+          const pt = an.lam1[i];
+          if (!Number.isFinite(pt.re) || !Number.isFinite(pt.im)) continue;
+          const x = mapX(pt.re);
+          const y = mapY(pt.im);
+          const d = Math.hypot(x - stabHover.px, y - stabHover.py);
+          if (d < 26 && (!best || d < best.d)) {
+            best = { d, x, y, f: an.freqs_hz[i], re: pt.re, im: pt.im, tag, col };
+          }
+        }
+      };
+      if (showGFL) scan(anGFL, "GFL", COLORS.gfl);
+      if (showGFM) scan(anGFM, "GFM", COLORS.gfm);
+      if (best) {
+        ctx.save();
+        ctx.fillStyle = best.col;
+        ctx.beginPath();
+        ctx.arc(best.x, best.y, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.restore();
+        const sign = best.im >= 0 ? "+" : "-";
+        drawTooltipBox(
+          ctx,
+          [
+            { text: `${best.tag}  f = ${best.f.toFixed(1)} Hz`, color: best.col },
+            { text: `λ = ${best.re.toFixed(3)} ${sign} j${Math.abs(best.im).toFixed(3)}`, color: "#e4e9f1" },
+          ],
+          best.x, best.y, padL, padL + pw, padT, padT + ph, best.col
+        );
+      }
+    }
   }
 
-  function _drawImpedanceBode(ctx, w, h, anGFL, anGFM, showGFL, showGFM, lang) {
+  function _drawImpedanceBode(ctx, w, h, anGFL, anGFM, showGFL, showGFM, lang, stabHover) {
     const padL = 48, padR = 16, padT = 24, padB = 24;
     const pw = w - padL - padR;
     const gap = 10;
@@ -934,13 +1105,41 @@
     ctx.textAlign = "left"; ctx.textBaseline = "top";
     ctx.fillText(
       lang === "zh"
-        ? "dq 阻抗波特图 (红区: |∠Z|>90° 负阻尼区 | 绿虚线: Z_grid)"
-        : "dq Impedance Bode (Red: |∠Z|>90° Negative Damping | Green: Z_grid)",
+        ? "dq 阻抗波特图 (红区: |∠Z|>90° 负阻尼 | 绿虚线: Z_grid)"
+        : "dq Impedance Bode (Red: |∠Z|>90° Neg. Damping | Green: Z_grid)",
       padL, 5
     );
+
+    if (stabHover && stabHover.px >= padL && stabHover.px <= padL + pw && stabHover.py >= y0Mag && stabHover.py <= y0Ph + ph) {
+      const logF = logMin + ((stabHover.px - padL) / pw) * (logMax - logMin);
+      const fCur = 10 ** logF;
+      const idx = findNearestIndex(freqs, fCur);
+      const cx = mapX(freqs[idx]);
+      ctx.save();
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.45)";
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(cx, y0Mag);
+      ctx.lineTo(cx, y0Mag + ph);
+      ctx.moveTo(cx, y0Ph);
+      ctx.lineTo(cx, y0Ph + ph);
+      ctx.stroke();
+      ctx.restore();
+
+      const fmtZ = (z) => {
+        const db = 20.0 * Math.log10(Math.max(1e-4, Math.hypot(z.re, z.im)));
+        const deg = (Math.atan2(z.im, z.re) * 180.0) / Math.PI;
+        return `${db.toFixed(1)}dB / ${deg.toFixed(0)}°`;
+      };
+      const lines = [{ text: `f = ${freqs[idx].toFixed(1)} Hz`, color: "#e4e9f1" }];
+      if (ref.z_g_dd && ref.z_g_dd[idx]) lines.push({ text: `Z_g: ${fmtZ(ref.z_g_dd[idx])}`, color: COLORS.gridRef });
+      if (showGFL && anGFL && anGFL.z_qq && anGFL.z_qq[idx]) lines.push({ text: `GFL Zqq: ${fmtZ(anGFL.z_qq[idx])}`, color: COLORS.gfl });
+      if (showGFM && anGFM && anGFM.z_qq && anGFM.z_qq[idx]) lines.push({ text: `GFM Zqq: ${fmtZ(anGFM.z_qq[idx])}`, color: COLORS.gfm });
+      drawTooltipBox(ctx, lines, cx, y0Mag + ph * 0.45, padL, padL + pw, y0Mag, y0Ph + ph, "#475569");
+    }
   }
 
-  function _drawEigenvaluePlane(ctx, w, h, anGFL, anGFM, showGFL, showGFM, lang) {
+  function _drawEigenvaluePlane(ctx, w, h, anGFL, anGFM, showGFL, showGFM, lang, stabHover) {
     // Split cleanly: Left (57%) s-plane pole map + Right (43%) Modal Participation Factor bars
     const split = w >= 420;
     const padL = 44, padT = 24, padB = 24;
@@ -1036,6 +1235,45 @@
     if (showGFL) drawPoles(anGFL, COLORS.gfl, "GFL");
     if (showGFM) drawPoles(anGFM, COLORS.gfm, "GFM");
     ctx.restore();
+
+    if (stabHover && stabHover.px >= padL && stabHover.px <= padL + pw && stabHover.py >= padT && stabHover.py <= padT + ph) {
+      let best = null;
+      const scanPoles = (an, tag, col) => {
+        if (!an || !an.eigs) return;
+        for (const e of an.eigs) {
+          const fHz = e.im / (2 * Math.PI);
+          if (e.re < reMin - 2 || Math.abs(fHz) > fMax + 2) continue;
+          const x = mapX(e.re);
+          const y = mapY(fHz);
+          const d = Math.hypot(x - stabHover.px, y - stabHover.py);
+          if (d < 20 && (!best || d < best.d)) {
+            const wn = Math.hypot(e.re, e.im);
+            const zeta = wn > 1e-6 ? -e.re / wn : 0;
+            best = { d, x, y, e, fHz, zeta, tag, col: e.re > 0.05 ? COLORS.danger : col };
+          }
+        }
+      };
+      if (showGFL) scanPoles(anGFL, "GFL", COLORS.gfl);
+      if (showGFM) scanPoles(anGFM, "GFM", COLORS.gfm);
+      if (best) {
+        ctx.save();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(best.x, best.y, 7.5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+        const sign = best.e.im >= 0 ? "+" : "-";
+        drawTooltipBox(
+          ctx,
+          [
+            { text: `${best.tag}  λ = ${best.e.re.toFixed(2)} ${sign} j${Math.abs(best.e.im).toFixed(1)}`, color: best.col },
+            { text: `f = ${Math.abs(best.fHz).toFixed(2)} Hz · ζ = ${best.zeta.toFixed(3)}`, color: "#e4e9f1" },
+          ],
+          best.x, best.y, padL, padL + pw, padT, padT + ph, best.col
+        );
+      }
+    }
 
     ctx.fillStyle = COLORS.text;
     ctx.font = "600 10.5px system-ui, sans-serif";
@@ -1213,18 +1451,24 @@
       ctx.fillText(yv.toFixed(0), padL - 5, py);
     }
 
-    // Current operating point crosshair pin
+    // Current operating point crosshair pin (or clamped border indicator when outside map bounds)
     if (sim) {
-      let curX, curY;
+      let curX;
+      let curY;
       if (hm.mapKind === "gfl_scr_pll") {
-        curX = sim.grid.scr; curY = sim.gfl.f_pll;
+        curX = sim.grid.scr;
+        curY = sim.gfl.f_pll;
       } else if (hm.variant === "droop_dvc") {
-        curX = sim.grid.scr; curY = sim.gfm.d_virt;
+        curX = sim.grid.scr;
+        curY = sim.gfm.d_virt;
       } else {
-        curX = sim.gfm.j_virt; curY = sim.gfm.d_virt;
+        curX = sim.gfm.j_virt;
+        curY = sim.gfm.d_virt;
       }
-      if (curX >= xMin && curX <= xMax && curY >= yMin && curY <= yMax) {
-        const cx = mapX(curX), cy = mapY(curY);
+      const inBounds = curX >= xMin && curX <= xMax && curY >= yMin && curY <= yMax;
+      if (inBounds) {
+        const cx = mapX(curX);
+        const cy = mapY(curY);
         ctx.save();
         ctx.strokeStyle = "#ffffff";
         ctx.lineWidth = 1.6;
@@ -1235,6 +1479,37 @@
         ctx.stroke();
         ctx.fillStyle = "#38bdf8";
         ctx.beginPath(); ctx.arc(cx, cy, 3.2, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      } else {
+        const clampedX = Math.min(xMax, Math.max(xMin, curX));
+        const clampedY = Math.min(yMax, Math.max(yMin, curY));
+        const pxEdge = mapX(clampedX);
+        const pyEdge = mapY(clampedY);
+        ctx.save();
+        ctx.fillStyle = COLORS.warn;
+        ctx.strokeStyle = "#0e1116";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(pxEdge, pyEdge, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        const note = lang === "zh"
+          ? `当前工况超出相图 (${xLabel}=${curX.toFixed(2)}, ${yLabel.split(" ")[0]}=${curY.toFixed(1)})`
+          : `Operating point outside map (${xLabel}=${curX.toFixed(2)}, ${yLabel.split(" ")[0]}=${curY.toFixed(1)})`;
+        ctx.font = "600 9.5px 'JetBrains Mono', Consolas, monospace";
+        const tw = ctx.measureText(note).width;
+        const bx = padL + 6;
+        const by = padT + ph - 22;
+        ctx.fillStyle = "rgba(14, 17, 22, 0.90)";
+        ctx.strokeStyle = COLORS.warn;
+        ctx.lineWidth = 1;
+        ctx.fillRect(bx, by, tw + 10, 17);
+        ctx.strokeRect(bx, by, tw + 10, 17);
+        ctx.fillStyle = COLORS.warn;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText(note, bx + 5, by + 8.5);
         ctx.restore();
       }
     }
@@ -1274,13 +1549,13 @@
       ctx.restore();
     }
 
-    // Title & axis labels
+    // Compact title & axis labels (never clips at 1280px)
     ctx.fillStyle = COLORS.text;
-    ctx.font = "600 11px system-ui, sans-serif";
+    ctx.font = "600 10.5px system-ui, sans-serif";
     ctx.textAlign = "left"; ctx.textBaseline = "top";
     const mapTitle = lang === "zh"
-      ? `稳定域相图 (${xLabel} × ${yLabel})  — 点击任意格跳转工况 [白线: Re=0]`
-      : `Stability Phase Map (${xLabel} × ${yLabel}) — Click any point to jump [White: Re=0]`;
+      ? `稳定域相图：${xLabel} × ${yLabel} (最大实部 Re λ)`
+      : `Stability Map: ${xLabel} × ${yLabel} (max Re λ)`;
     ctx.fillText(mapTitle, padL, 6);
 
     ctx.fillStyle = COLORS.textDim;
