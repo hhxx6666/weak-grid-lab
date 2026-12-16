@@ -5,6 +5,25 @@ All notable changes to **WeakGrid-GFM Lab** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-16
+
+### Added
+- **Instrument bench layout**: single-row 44 px top bar with a `Data / Export` menu, a fixed 26 px status strip (no canvas shift when LVRT fires), and the four primary controls (`SCR`, `f_PLL`, `J`, `D`) kept above the fold with direct numeric inputs; secondary parameters collapse into an expandable section. The stability-map sub-tabs move to their own sub-bar.
+- **Canvas instrumentation**: 17 px per-channel header strips on the oscilloscope so traces no longer collide with titles, wider CH1 frequency range (no 58 Hz clipping), higher-contrast dashed legends, hover cursors and readouts on the oscilloscope, Nyquist, Bode and pole plots, and an edge-clamped marker with a hint label when the operating point lies outside the 2D map range.
+- `Q` / `I_g` channel toggles and an `abc` source switch for both machines.
+
+### Changed
+- **Neutral instrument styling**: replaced the glowing VSG badge, emoji icons, breathing animations and decorative dots with a neutral dark-gray instrument palette.
+- Preset descriptions and both READMEs rewritten in neutral engineering tone (no exclamation marks or promotional phrasing); the export filenames follow the same naming. Added an "Engineering notes & known limitations" section covering the averaged-model assumption, why two GFM architectures are included, and the current validation boundary.
+- Refreshed `docs/ui_dashboard.png` (1440×820) and `docs/weak-grid-demo.gif` (15 s, 1080×615, 1.24 MB) from the upgraded bench.
+
+### Fixed
+- Dragging sliders no longer freezes the phase map: heatmap recomputation is debounced at 150 ms through `recomputeHeatmapIfVisible()`.
+- Removed `text-transform: uppercase` on KPI labels so physical symbols render as `δ (°)` and `f (Hz)`.
+- Completed English UI strings: `Model & Scope` dialog, `GFM Map`, `GFM-VI Limit` and the document `<title>`.
+- `droop_dvc` now disables `sl_j` and relabels the oscilloscope / phasor plots (`GFM (Droop)`, `E_gfm`).
+- `Esc` closes dialogs; injecting a disturbance while paused resumes the run; resetting after an N-1 trip restores the original SCR; `loadPreset()` now syncs `#presetSelect`.
+
 ## [0.2.1] - 2026-12-15
 
 ### Fixed

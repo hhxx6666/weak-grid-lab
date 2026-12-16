@@ -122,7 +122,7 @@ If you use this lab in academic work, cite it through [`CITATION.cff`](CITATION.
   author  = {Wu, Jiawei},
   title   = {WeakGrid-GFM Lab: Interactive Weak-Grid Stability Laboratory for GFL and Grid-Forming (GFM/VSG & Droop-DVC) Inverters},
   year    = {2026},
-  version = {0.2.1},
+  version = {0.3.0},
   url     = {https://github.com/hhxx6666/weak-grid-lab},
   license = {MIT}
 }
