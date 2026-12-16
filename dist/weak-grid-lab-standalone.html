@@ -3185,13 +3185,13 @@ LVRT (V_p &lt; 0.9 pu):  i_q,cmd = -min(I_max, K_q (0.9 - V_p)),  |i_d,cmd| ≤ 
     }
   }
 
-  // Curated Engineering Presets (matching python/weak_grid_lab/presets.py)
+  // Scenario Presets (matching python/weak_grid_lab/presets.py)
   const PRESETS = {
     strong_baseline: {
       name_zh: "1. 强电网基准 (SCR=8)",
       name_en: "1. Strong Grid (SCR=8)",
-      desc_zh: "高短路比强电网：GFL 与 GFM 相位裕度充裕，功率阶跃响应平稳。",
-      desc_en: "Stiff grid baseline: both GFL and GFM are well-damped with generous phase margin.",
+      desc_zh: "高短路比基准工况：GFL 与 GFM 相位裕度均较充裕，功率阶跃后收敛平稳。",
+      desc_en: "Stiff-grid baseline: both GFL and GFM have positive phase margin and damped step response.",
       grid: { scr: 8.0, xr_ratio: 8.0 },
       gfl: { p_ref: 0.8, f_pll: 12.0, zeta_pll: 0.707, k_ff: 0.20, lvrt_enabled: true },
       gfm: { p_ref: 0.8, j_virt: 6.0, d_virt: 25.0, x_v: 0.15, vi_lvrt_enabled: true, p_freeze_lvrt: true },
@@ -3200,8 +3200,8 @@ LVRT (V_p &lt; 0.9 pu):  i_q,cmd = -min(I_max, K_q (0.9 - V_p)),  |i_d,cmd| ≤ 
     weak_pll_instability: {
       name_zh: "2. 弱电网 PLL 失稳 (SCR=1.35)",
       name_en: "2. Weak Grid PLL SSO (SCR=1.35)",
-      desc_zh: "低短路比 + 高 PLL 带宽激发 GFL 18 Hz 次同步振荡失稳；GFM/VSG 自主同步相位裕度反而更高！",
-      desc_en: "Low SCR + high PLL bandwidth triggers GFL ~18 Hz SSO while GFM remains calmly stable.",
+      desc_zh: "低短路比与高 PLL 带宽组合导致 GFL 出现约 18.4 Hz 次同步振荡失稳；同工况下 GFM 保持小信号稳定。",
+      desc_en: "Low SCR combined with a 35 Hz PLL bandwidth drives GFL into ~18.4 Hz SSO, while GFM remains small-signal stable.",
       grid: { scr: 1.35, xr_ratio: 8.0 },
       gfl: { p_ref: 0.85, f_pll: 35.0, zeta_pll: 0.65, k_ff: 0.20, lvrt_enabled: true },
       gfm: { p_ref: 0.85, j_virt: 6.0, d_virt: 25.0, x_v: 0.15, vi_lvrt_enabled: true, p_freeze_lvrt: true },
@@ -3210,8 +3210,8 @@ LVRT (V_p &lt; 0.9 pu):  i_q,cmd = -min(I_max, K_q (0.9 - V_p)),  |i_d,cmd| ≤ 
     gfm_low_damping: {
       name_zh: "3. 强电网低阻尼 VSG 摇摆",
       name_en: "3. Stiff Grid VSG Swing",
-      desc_zh: "对偶失稳机制：强电网下若 VSG 阻尼 D 过小、惯量 J 过大，GFM 反现 1.7 Hz 功角发散摇摆，GFL 却很稳！",
-      desc_en: "Dual instability: on a stiff grid with tiny D & large J, GFM oscillates at ~1.7 Hz while GFL is rock-solid.",
+      desc_zh: "对偶失稳工况：强电网下阻尼 D 偏小且惯量 J 偏大时，VSG 出现约 1.7 Hz 欠阻尼功角摇摆，GFL 维持稳定。",
+      desc_en: "Dual instability case: on a stiff grid with small D and large J, VSG develops a ~1.7 Hz poorly damped swing while GFL stays stable.",
       grid: { scr: 8.0, xr_ratio: 10.0 },
       gfl: { p_ref: 0.8, f_pll: 12.0, zeta_pll: 0.707, k_ff: 0.20, lvrt_enabled: true },
       gfm: { p_ref: 0.8, j_virt: 14.0, d_virt: 1.5, x_v: 0.06, vi_lvrt_enabled: true, p_freeze_lvrt: true },
@@ -3220,8 +3220,8 @@ LVRT (V_p &lt; 0.9 pu):  i_q,cmd = -min(I_max, K_q (0.9 - V_p)),  |i_d,cmd| ≤ 
     lvrt_fault: {
       name_zh: "4. 深度短路 LVRT (Vg→0.2pu)",
       name_en: "4. Deep Fault LVRT (0.2pu)",
-      desc_zh: "250 ms 对称电压跌落：实时对比 GFL 无功电流优先穿越 vs GFM 自适应虚拟阻抗限流与暂态功角恢复。",
-      desc_en: "250 ms deep sag: compares GFL reactive-current priority vs GFM adaptive virtual impedance LVRT.",
+      desc_zh: "250 ms 对称电压跌落至 0.2 pu：对比 GFL 无功电流优先穿越与 GFM 自适应虚拟阻抗限流及功角恢复。",
+      desc_en: "250 ms symmetrical sag to 0.2 pu: compares GFL reactive-current priority against GFM virtual-impedance current limiting.",
       grid: { scr: 3.0, xr_ratio: 7.0 },
       gfl: { p_ref: 0.8, f_pll: 10.0, zeta_pll: 0.707, k_ff: 0.20, lvrt_enabled: true },
       gfm: { p_ref: 0.8, j_virt: 6.0, d_virt: 25.0, x_v: 0.15, vi_lvrt_enabled: true, p_freeze_lvrt: true },
@@ -3230,8 +3230,8 @@ LVRT (V_p &lt; 0.9 pu):  i_q,cmd = -min(I_max, K_q (0.9 - V_p)),  |i_d,cmd| ≤ 
     freq_inertia: {
       name_zh: "5. 频率跌落与虚拟惯量 (-0.5Hz)",
       name_en: "5. Freq Drop & Inertia (-0.5Hz)",
-      desc_zh: "电网频率以 -1.5 Hz/s 跌落：GFM 瞬间释放虚拟惯量与一次调频功率支撑电网，GFL 仅被动锁相跟随。",
-      desc_en: "-1.5 Hz/s grid frequency drop: GFM injects immediate synthetic inertia & droop power; GFL stays flat.",
+      desc_zh: "电网频率按 -1.5 Hz/s 跌落：GFM 输出虚拟惯量与一次调频有功增量，GFL 维持设定有功被动跟随。",
+      desc_en: "Grid frequency drops at -1.5 Hz/s: GFM supplies inertial and droop active-power support while GFL holds its setpoint.",
       grid: { scr: 3.0, xr_ratio: 7.0 },
       gfl: { p_ref: 0.7, f_pll: 14.0, zeta_pll: 0.707, k_ff: 0.20, lvrt_enabled: true },
       gfm: { p_ref: 0.7, j_virt: 8.0, d_virt: 25.0, x_v: 0.15, vi_lvrt_enabled: true, p_freeze_lvrt: true },
@@ -3240,8 +3240,8 @@ LVRT (V_p &lt; 0.9 pu):  i_q,cmd = -min(I_max, K_q (0.9 - V_p)),  |i_d,cmd| ≤ 
     phase_jump: {
       name_zh: "6. 弱电网相位跳变 (-35°)",
       name_en: "6. Weak Grid Phase Jump (-35°)",
-      desc_zh: "线路跳闸引起 -35° 电网相角突变：对比弱电网下 GFL 锁相环失步冲击 vs GFM 虚拟转子惯性缓冲。",
-      desc_en: "-35 deg grid phase jump on weak grid: compares GFL PLL loss-of-sync shock vs GFM inertial ride-through.",
+      desc_zh: "线路跳闸导致 -35° 电网相角阶跃：对比弱电网下 GFL 锁相环暂态冲击与 GFM 虚拟转子惯性过渡。",
+      desc_en: "-35 deg grid phase jump on a weak grid: compares GFL PLL synchronization transient against GFM inertial angle response.",
       grid: { scr: 2.0, xr_ratio: 7.0 },
       gfl: { p_ref: 0.75, f_pll: 18.0, zeta_pll: 0.707, k_ff: 0.20, lvrt_enabled: true },
       gfm: { p_ref: 0.75, j_virt: 6.0, d_virt: 25.0, x_v: 0.15, vi_lvrt_enabled: true, p_freeze_lvrt: true },

@@ -12,24 +12,24 @@ A lightweight, zero-dependency, open-source Web & Python laboratory for explorin
 
 ![15-second live demo: clicking the 2D SCR × f_PLL phase map from SCR = 4.00 to 1.35 triggers 18.4 Hz GFL SSO with RHP poles and PLL participation dominance while GFM/VSG stays stable, then exports paired CSVs into TraceLab CSV](docs/weak-grid-demo.gif)
 
-*15-second workflow: click the 2D `SCR × f_PLL` phase map from `SCR = 4.00` (green) across the `Re(λ) = 0` boundary to `SCR = 1.35` → GFL erupts into **18.4 Hz SSO** with poles crossing into the RHP and PLL states dominating participation while GFM/VSG stays stable → one-click paired CSV export drops straight into [TraceLab CSV](https://hhxx6666.github.io/tracelab-csv/) and flags all 11 out-of-tolerance intervals (`±0.10 pu`). See also [Static Dashboard Screenshot](docs/ui_dashboard.png) and [Verified Physics Benchmarks](docs/stability_comparison.png).*
+*15-second workflow: clicking the 2D `SCR × f_PLL` map from `SCR = 4.00` across the `Re(λ) = 0` boundary to `SCR = 1.35` excites an **18.4 Hz** GFL sub-synchronous oscillation with right-half-plane poles and dominant PLL participation while GFM/VSG stays stable, then exports paired CSVs into [TraceLab CSV](https://hhxx6666.github.io/tracelab-csv/) where the out-of-tolerance intervals (`±0.10 pu`) are flagged automatically. See also [Static Dashboard Screenshot](docs/ui_dashboard.png) and [Literature Benchmark Plots](docs/stability_comparison.png).*
 
-## Key Capabilities
+## What Is Included
 
-- **Two Structurally Distinct GFM Implementations (Cross-Architecture Proof)**:
-  - **Variant A — Dynamic Virtual Admittance VSG (`vsg_va`, 14 states)**: Swing equation ($J, D$) + dynamic virtual stator ODE $(R_v, X_v)$ + inner dq current loop + adaptive VI-LVRT circular current limiter.
-  - **Variant B — P-f / Q-V Droop Direct-Voltage-Controlled GFM (`droop_dvc`, 11 states)**: First-order power-filter frequency droop ($\Delta\omega = (P_{\text{ref}} - P_f)/D$, no explicit rotor inertia state) + single-loop direct bridge voltage forming (no inner current PI) + high-pass transient active damping + Threshold Virtual Impedance (TVI) fault current limiting.
-  - Both GFM architectures confirm weak-grid stability at `SCR = 1.35` (while GFL collapses into 18.4 Hz SSO) AND both exhibit stiff-grid low-damping dual instability at `SCR = 8.0, D = 1.5` (at different characteristic frequencies: 1.69 Hz vs. 20.65 Hz).
-- **Interactive 2D Stability Phase Map (`SCR × f_PLL` & `GFM` Maps, Click-to-Jump)**:
-  - Live browser heatmap with exact white stability boundary contour ($\max \text{Re}(\lambda) = 0$) and operating-point crosshair; click any point on the phase map to immediately jump both inverters to that operating point.
-- **Modal Participation Factors (Who Drives the Unstable Pole?)**:
-  - Computes normalized left/right eigenvector participation factors $p_{ki} = \frac{|V_{ki} W_{ik}|}{\sum_m |V_{mi} W_{im}|}$ directly in the browser via complex shifted inverse iteration (and via `np.linalg.eig` in Python), displayed as live bar charts beside the s-plane pole map.
+- **Two Grid-Forming Architectures (`vsg_va` & `droop_dvc`)**:
+  - **Dynamic Virtual Admittance VSG (`vsg_va`, 14 states)**: Swing equation ($J, D$), dynamic virtual stator ODE $(R_v, X_v)$, inner dq current PI loop, and adaptive VI-LVRT circular current limiter.
+  - **P-f / Q-V Droop Direct-Voltage GFM (`droop_dvc`, 11 states)**: First-order power-filter frequency droop ($\Delta\omega = (P_{\text{ref}} - P_f)/D$, no explicit rotor inertia state), single-loop direct bridge voltage synthesis, high-pass transient active damping, and Threshold Virtual Impedance (TVI) fault current limiting.
+  - Both GFM topologies remain small-signal stable at `SCR = 1.35` (where GFL oscillates at 18.4 Hz) and both lose damping on a stiff grid with low $D$ (`SCR = 8.0, D = 1.5`, at 1.69 Hz and 20.65 Hz respectively).
+- **2D Stability Phase Map (`SCR × f_PLL` & `GFM` Maps)**:
+  - Live heatmap with the $\max \text{Re}(\lambda) = 0$ boundary contour and operating-point pin (plus an edge indicator when the current operating point falls outside map bounds); click any point to jump directly to that operating condition.
+- **Modal Participation Factors & Hover Readouts**:
+  - Normalized left/right eigenvector participation factors $p_{ki} = \frac{|V_{ki} W_{ik}|}{\sum_m |V_{mi} W_{im}|}$ computed in the browser via shifted inverse iteration (and `np.linalg.eig` in Python), plus hover readouts across the oscilloscope, Nyquist, Bode, and s-plane plots and direct numeric input for every parameter.
 - **Reproducible Case JSON (`weak-grid-lab/case/v1`)**:
-  - Export/import any operating point + disturbance + GFM variant as a single JSON file ([example](examples/weak_grid_pll_sso.json)), reproducible identically in both the browser UI and Python CLI (`python -m weak_grid_lab.cli run-case`).
-- **One-Click GFL / GFM Time-Domain CSV Export (Ready for TraceLab CSV)**:
-  - Export paired `GFM` (baseline) and `GFL` (candidate) 10 kHz RK4 time-domain traces with identical column headers (`time_s`, `freq_Hz`, `P_pu`, `Q_pu`, `Vp_pu`, `Ig_pu`, `delta_deg`, `va..ic`) and an automatic `0 -> 1` `trigger_event` marker at disturbance injection — drop both files directly into **[TraceLab CSV](https://hhxx6666.github.io/tracelab-csv/)** for quantitative deviation and out-of-tolerance window analysis.
+  - Export/import operating points, disturbances, and GFM architecture as a single JSON file ([example](examples/weak_grid_pll_sso.json)), runnable in both the browser and `python -m weak_grid_lab.cli run-case`.
+- **Paired GFL / GFM CSV Export (TraceLab CSV Compatible)**:
+  - Export matched `GFM` (baseline) and `GFL` (candidate) 10 kHz RK4 CSVs with shared headers (`time_s`, `freq_Hz`, `P_pu`, `Q_pu`, `Vp_pu`, `Ig_pu`, `delta_deg`, `va..ic`) and an automatic `0 -> 1` `trigger_event` marker at disturbance injection for [TraceLab CSV](https://hhxx6666.github.io/tracelab-csv/).
 
-## External Literature Benchmarks & Precision Audit
+## Literature Benchmarks & Analytical Checks
 
 Reproducible via `PYTHONPATH=python python -m weak_grid_lab.cli benchmark`:
 
@@ -55,21 +55,27 @@ Independent closed-form frequency-domain 2×2 dq admittance $\mathbf{Y}_{\text{W
 > **Why is $\zeta_{\text{ODE}}$ lower than $\zeta_{\text{Kundur}}$ (by 27% at `SCR=8`, narrowing to 7% at `SCR=1.5`)?**
 > The classical 2nd-order lossless Kundur formula omits the phase lag of the active-power measurement LPF ($\tau_p = 5\text{ ms}$), virtual stator & LC filter electromagnetic dynamics, line resistance $R_g + R_v$, and inner current-loop dynamics. These lags inject negative damping that scales with the electromechanical oscillation frequency ($f_n$), so the damping reduction is strongest in stiff grids (`SCR=8`, $f_n = 2.13\text{ Hz}$) and naturally diminishes as the grid weakens (`SCR=1.5`, $f_n = 1.08\text{ Hz}$). Matching frequency within 1.5% while capturing this physically expected stiff-grid damping erosion is an important fidelity check of the full 14-state model.
 
-### 3. Exact Analytical 11×11 Jacobian vs. Central-Difference ($\varepsilon = 10^{-6}$) Audit
+### 3. Analytical 11×11 Jacobian vs. Central-Difference ($\varepsilon = 10^{-6}$) Check
 
 Comparing hand-derived closed-form partial derivatives for `droop_dvc` against the central-difference Jacobian used by the real-time analyzer:
 - **Max matrix entry absolute error**: `4.76 × 10⁻⁷`
 - **Max complex eigenvalue absolute error**: `1.09 × 10⁻⁷`
 
-### 4. Cross-Architecture Robustness Matrix (`GFL` vs. `GFM-VSG` vs. `GFM-Droop`)
+### 4. Cross-Architecture Stability Summary (`GFL` vs. `GFM-VSG` vs. `GFM-Droop`)
 
 Also printed in Section 4 of `cli benchmark`: across all 6 presets, both `vsg_va` and `droop_dvc` remain `STABLE` in the weak-grid PLL SSO case (`SCR = 1.35`) and both exhibit stiff-grid low-damping dual instability (`SCR = 8.0, D = 1.5`) at their respective characteristic frequencies (`1.69 Hz` vs. `20.65 Hz`).
 
-## Scope of Validity (Important Modeling Boundaries)
+## Scope of Validity & Modeling Boundaries
 
 1. **Local vs. Global Stability**: When an operating point is small-signal unstable ($\max \text{Re}(\lambda) > 0$), the linearized equilibrium is **not an attractor**. s-plane poles and GNC margins provide *local* Lyapunov indicators only; nonlinear limit cycles, current-clamped oscillations, and transient region-of-attraction (RoA) escape must be judged from the time-domain ODE trajectories and `δ-Δf` / `P-δ` phase portraits.
-2. **Non-Smooth / Large-Signal Regimes**: Small-signal impedance plots (GNC / Bode) and closed-loop eigenvalues assume smooth, unsaturated steady-state operation. During deep LVRT voltage sags or whenever `I_max`, `V_max`, or adaptive virtual-impedance limiters engage, small-signal linear criteria **do not apply** (the UI displays an active amber warning banner whenever saturation/LVRT is triggered).
-3. **Numerical Jacobian Conditioning**: Real-time linearization uses central finite differences ($\varepsilon = 10^{-6}$). Although verified to $\sim 10^{-7}$ against the exact analytical Jacobian under nominal per-unit scaling, extreme ill-conditioned parameter combinations should always be cross-checked with time-domain simulation and the Python benchmark suite.
+2. **Non-Smooth / Large-Signal Regimes**: Small-signal impedance plots (GNC / Bode) and closed-loop eigenvalues assume smooth, unsaturated steady-state operation. During deep LVRT voltage sags or whenever `I_max`, `V_max`, or adaptive virtual-impedance limiters engage, small-signal linear criteria **do not apply** (the fixed status bar flags active limiters in amber).
+3. **Numerical Jacobian Conditioning**: Real-time linearization uses central finite differences ($\varepsilon = 10^{-6}$). Although checked to $\sim 10^{-7}$ against the analytical Jacobian under nominal per-unit scaling, extreme parameter combinations should be cross-checked with time-domain integration and the Python benchmark suite.
+
+## Engineering Notes & Known Limitations
+
+- **Why a per-unit dq averaged model at 10 kHz RK4?** Using an averaged bridge voltage model with a fixed 100 µs step keeps the browser solver interactive while resolving PLL, outer power-loop, inner current-loop, and LCL dynamics cleanly up to a few hundred hertz. The trade-off is that PWM switching harmonics, inverter dead-time distortion, and discrete-time digital control delay ($1.5 T_s$) are omitted; high-frequency harmonic resonance (> 1 kHz) therefore sits outside this model's scope.
+- **Why include two GFM implementations?** Implementing both a 14-state virtual-admittance VSG and an 11-state direct-voltage droop controller ensures that observed weak-grid resilience and stiff-grid damping loss reflect grid-forming synchronization physics rather than an artifact of one swing-equation parameterization.
+- **Validation status**: Current verification covers analytical small-signal benchmarks (Sun 2011, Wen 2015, Kundur 1994), an analytical 11×11 Jacobian check, and 18 Python-vs-JS golden operating points. Hardware-in-the-loop or bench converter waveforms are not included yet; adding real lab captures via the TraceLab CSV workflow is planned as a separate step.
 
 ## Quick Start
 
@@ -77,7 +83,7 @@ Also printed in Section 4 of `cli benchmark`: across all 6 presets, both `vsg_va
 
 - **Online (GitHub Pages):** Open **[https://hhxx6666.github.io/weak-grid-lab/](https://hhxx6666.github.io/weak-grid-lab/)** directly in any modern browser.
 - **Offline Single-File:** Double-click [`dist/weak-grid-lab-standalone.html`](dist/weak-grid-lab-standalone.html) (or download it from [GitHub Releases](https://github.com/hhxx6666/weak-grid-lab/releases)) — no server or internet required.
-- **Quantitative GFL vs. GFM Waveform Diff:** Click **GFL/GFM CSV ▾ → Export GFM + GFL Pair CSV**, then drop both CSVs into **[TraceLab CSV](https://hhxx6666.github.io/tracelab-csv/)** (`time_s` and `trigger_event` are detected automatically).
+- **Quantitative GFL vs. GFM Waveform Diff:** Click **Data / Export ▾ → Export GFM + GFL Pair CSV (TraceLab)**, then drop both CSVs into **[TraceLab CSV](https://hhxx6666.github.io/tracelab-csv/)** (`time_s` and `trigger_event` are detected automatically).
 
 ### 2. Automated Verification (Python + Browser/Node JS) & Benchmarks
 
