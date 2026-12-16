@@ -1,5 +1,5 @@
 /**
- * High-DPI HTML5 Canvas 2D Precision Scientific Instruments for Weak Grid & GFM/VSG Lab:
+ * Canvas 2D plotting modules for WeakGrid-GFM Lab:
  * 1. Multi-Channel Digital Oscilloscope (dq RMS/Power/Freq + 3-phase instantaneous abc EMT)
  * 2. Power-Angle Phase Portrait (delta vs df) & P-delta Static/Transient Curve
  * 3. Synchronous-Frame Real-Time Phasor Diagram

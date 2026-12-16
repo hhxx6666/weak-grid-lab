@@ -63,6 +63,9 @@
       kpi_mode: "主导模态",
       status_idle: "10 kHz RK4 · 小信号线性化模型有效",
       status_large_sig: "大信号限幅/LVRT 生效：小信号阻抗判据 (GNC / Bode / 极点) 暂不适用，请以时域波形与相轨迹为准",
+      status_trip_gfl: "GFL 已失步发散跳闸 (TRIP) — 可点击「重置」或调高 SCR / 降低 f_PLL 重新测试",
+      status_trip_gfm: "GFM 已失步发散跳闸 (TRIP) — 可点击「重置」或增大阻尼 D / 调整参数重新测试",
+      status_trip_both: "GFL 与 GFM 均已失步发散跳闸 (TRIP) — 可点击「重置」并调整电网或控制器参数",
       inst_scope: "数字示波器 (10 kHz RK4)",
       tab_dq: "dq 波形",
       tab_abc: "三相 abc",
@@ -72,7 +75,7 @@
       tab_poles: "极点/参与",
       tab_heatmap: "稳定域相图",
       hm_gfm: "GFM 相图",
-      hm_hint: "点击相图跳转工况 · 白线 Re(λ)=0",
+      hm_hint: "点击跳转工况 · 白线 Re(λ)=0",
       inst_phase: "功角轨迹与静态极限",
       tab_portrait: "相轨迹 δ-Δf",
       tab_pdelta: "功角曲线 P-δ",
@@ -116,7 +119,7 @@
       var_vsg: "VSG Virtual Adm",
       var_droop: "P-f Droop DVC",
       lbl_j: "Virtual Inertia J = 2H",
-      hint_j_na: "(N/A in Droop)",
+      hint_j_na: "(N/A)",
       lbl_d: "Virtual Damping D",
       lbl_xv: "Virtual Reactance X_v",
       lbl_kq: "Q-V Droop k_q",
@@ -129,6 +132,9 @@
       kpi_mode: "Dominant Mode",
       status_idle: "10 kHz RK4 · Small-signal linearized model valid",
       status_large_sig: "Large-signal limiter / LVRT active — small-signal GNC, Bode, and s-plane poles do not apply during saturation",
+      status_trip_gfl: "GFL tripped (loss of synchronism) — click Reset or raise SCR / lower f_PLL to retest",
+      status_trip_gfm: "GFM tripped (loss of synchronism) — click Reset or raise damping D to retest",
+      status_trip_both: "Both GFL and GFM tripped (loss of synchronism) — click Reset and adjust grid/controller parameters",
       inst_scope: "Oscilloscope (10 kHz RK4)",
       tab_dq: "dq Traces",
       tab_abc: "3-Ph abc",
@@ -138,7 +144,7 @@
       tab_poles: "Poles & PF",
       tab_heatmap: "Phase Map",
       hm_gfm: "GFM Map",
-      hm_hint: "Click map to jump · White contour: Re(λ)=0",
+      hm_hint: "Click to jump · White: Re(λ)=0",
       inst_phase: "Power-Angle Trajectory",
       tab_portrait: "Phase δ-Δf",
       tab_pdelta: "Curve P-δ",
@@ -168,9 +174,13 @@
     currentPreset: "weak_pll_instability",
     preTripScr: null,
     noticeKey: null,
+    largeSigHoldUntil: 0,
+    lastLargeSigTags: [],
     anGFL: null,
     anGFM: null,
   };
+
+  const LARGE_SIG_HOLD_MS = 500;
 
   const sim = new P.TwinLabSimulator();
 
@@ -292,8 +302,14 @@
     return tags;
   }
 
+  function clearLargeSigHold() {
+    state.largeSigHoldUntil = 0;
+    state.lastLargeSigTags = [];
+  }
+
   function isLargeSignalActive() {
-    return activeLargeSignalReasons().length > 0;
+    if (activeLargeSignalReasons().length > 0) return true;
+    return state.lastLargeSigTags.length > 0 && performance.now() < state.largeSigHoldUntil;
   }
 
   function updateStatusStrip() {
@@ -304,18 +320,48 @@
     if (!strip || !txt) return;
 
     const dict = I18N[state.lang];
-    const tags = activeLargeSignalReasons();
-    if (tags.length > 0) {
-      strip.className = "status-strip state-warn";
-      txt.textContent = dict.status_large_sig;
+
+    // Priority 1: Diverged / TRIP state (never fall back to "model valid" after loss of synchronism)
+    const gflTripped = state.viewMode !== "gfm" && sim.gflDiverged;
+    const gfmTripped = state.viewMode !== "gfl" && sim.gfmDiverged;
+    if (gflTripped || gfmTripped) {
+      const tripTags = [];
+      if (gflTripped) tripTags.push("GFL-TRIP");
+      if (gfmTripped) tripTags.push("GFM-TRIP");
+      strip.className = "status-strip state-danger";
+      txt.textContent = gflTripped && gfmTripped
+        ? dict.status_trip_both
+        : (gflTripped ? dict.status_trip_gfl : dict.status_trip_gfm);
       if (tagsEl) {
-        tagsEl.textContent = tags.join(" · ");
+        tagsEl.textContent = tripTags.join(" · ");
         tagsEl.hidden = false;
       }
       if (closeBtn) closeBtn.hidden = true;
       return;
     }
 
+    // Priority 2: Active or 500 ms latched large-signal / LVRT limiter state (prevents 20+ Hz flicker)
+    const now = performance.now();
+    const activeTags = activeLargeSignalReasons();
+    if (activeTags.length > 0) {
+      state.lastLargeSigTags = activeTags;
+      state.largeSigHoldUntil = now + LARGE_SIG_HOLD_MS;
+    }
+    const latched = state.lastLargeSigTags.length > 0 && now < state.largeSigHoldUntil;
+    if (activeTags.length > 0 || latched) {
+      const displayTags = activeTags.length > 0 ? activeTags : state.lastLargeSigTags;
+      strip.className = "status-strip state-warn";
+      txt.textContent = dict.status_large_sig;
+      if (tagsEl) {
+        tagsEl.textContent = displayTags.join(" · ");
+        tagsEl.hidden = false;
+      }
+      if (closeBtn) closeBtn.hidden = true;
+      return;
+    }
+    state.lastLargeSigTags = [];
+
+    // Priority 3: Dismissible info/export notice
     if (state.noticeKey && dict[state.noticeKey]) {
       strip.className = "status-strip state-info";
       txt.textContent = dict[state.noticeKey];
@@ -324,6 +370,7 @@
       return;
     }
 
+    // Priority 4: Idle small-signal valid state
     strip.className = "status-strip";
     txt.textContent = dict.status_idle;
     if (tagsEl) tagsEl.hidden = true;
@@ -418,6 +465,7 @@
     if (!pr) return;
     state.currentPreset = key;
     state.preTripScr = null;
+    clearLargeSigHold();
     const keepVariant = sim.gfm.variant || "vsg_va";
     Object.assign(sim.grid, P.defaultGrid(), pr.grid);
     Object.assign(sim.gfl, P.defaultGFL(), pr.gfl);
@@ -585,6 +633,7 @@
   });
   bindSegmented("gfmVariantSeg", (v) => {
     sim.gfm.variant = v;
+    clearLargeSigHold();
     syncSlidersFromSim();
     sim.reset();
     sim.stepDuration(0.10);
@@ -677,6 +726,7 @@
     const pt = heatmapCoordsFromEvent(e);
     if (!pt) return;
     state.preTripScr = null;
+    clearLargeSigHold();
     if (pt.hm.mapKind === "gfl_scr_pll") {
       sim.grid.scr = Math.round(pt.x * 20) / 20;
       sim.gfl.f_pll = Math.round(pt.y * 2) / 2;
@@ -712,6 +762,7 @@
       state.preTripScr = null;
       syncSlidersFromSim();
     }
+    clearLargeSigHold();
     sim.reset();
     scheduleSmallSignalAnalysis(true, false);
     renderAll();
@@ -858,6 +909,7 @@
         const parsed = JSON.parse(String(reader.result));
         const meta = sim.importCaseJSON(parsed);
         state.preTripScr = null;
+        clearLargeSigHold();
         state.viewMode = meta.viewMode || "twin";
         $("viewModeSeg").querySelectorAll("button").forEach((b) => {
           b.classList.toggle("active", b.getAttribute("data-val") === state.viewMode);

@@ -544,11 +544,14 @@ input[type="range"]:disabled::-webkit-slider-thumb {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 6px 10px;
+  flex-wrap: nowrap;
+  gap: 8px;
+  padding: 5px 9px;
+  min-height: 44px;
   border-radius: 5px;
   background: var(--bg-panel);
   border: 1px solid var(--border);
+  overflow: hidden;
 }
 
 .kpi-card.gfm-card {
@@ -563,7 +566,8 @@ input[type="range"]:disabled::-webkit-slider-thumb {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  min-width: 116px;
+  min-width: 96px;
+  flex-shrink: 0;
 }
 
 .kpi-title {
@@ -572,6 +576,7 @@ input[type="range"]:disabled::-webkit-slider-thumb {
   display: flex;
   align-items: center;
   gap: 5px;
+  white-space: nowrap;
 }
 
 .badge {
@@ -589,19 +594,24 @@ input[type="range"]:disabled::-webkit-slider-thumb {
 .badge-unstable { background: var(--danger-bg); color: #fb7185; border: 1px solid rgba(244, 63, 94, 0.48); }
 
 .kpi-metrics {
-  display: flex;
-  gap: 11px;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 46px 56px 86px 54px minmax(88px, 1fr);
+  gap: 8px;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
 }
 
 .metric {
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 
 .metric-k {
-  font-size: 10.5px;
+  font-size: 10px;
   color: var(--text-dim);
+  white-space: nowrap;
 }
 
 .metric-v {
@@ -610,6 +620,7 @@ input[type="range"]:disabled::-webkit-slider-thumb {
   font-weight: 700;
   color: var(--text);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 /* Fixed-Height Instrument Status Strip (zero layout shift during LVRT / export notices) */
@@ -627,6 +638,12 @@ input[type="range"]:disabled::-webkit-slider-thumb {
   font-size: 11px;
   color: var(--text-muted);
   overflow: hidden;
+}
+
+.status-strip.state-danger {
+  background: rgba(244, 63, 94, 0.13);
+  border-color: rgba(244, 63, 94, 0.55);
+  color: #fda4af;
 }
 
 .status-strip.state-warn {
@@ -855,8 +872,16 @@ input[type="range"]:disabled::-webkit-slider-thumb {
   white-space: pre-wrap;
 }
 
-@media (max-width: 1350px) {
+@media (max-width: 1360px) {
   .brand-sub { display: none; }
+  .kpi-card { padding: 5px 7px; gap: 6px; }
+  .kpi-head { min-width: 88px; }
+  .kpi-title { font-size: 11px; }
+  .kpi-metrics {
+    grid-template-columns: 42px 50px 80px 50px minmax(84px, 1fr);
+    gap: 5px;
+  }
+  .metric-v { font-size: 11.2px; }
 }
 
 @media (max-width: 1120px) {
@@ -1164,7 +1189,7 @@ input[type="range"]:disabled::-webkit-slider-thumb {
               <button data-val="gfl_scr_pll" class="active">GFL: SCR×PLL</button>
               <button data-val="gfm_map" data-i18n="hm_gfm">GFM 相图</button>
             </div>
-            <span class="subbar-hint" data-i18n="hm_hint">点击相图跳转工况 · 白线 Re(λ)=0</span>
+            <span class="subbar-hint" data-i18n="hm_hint">点击跳转工况 · 白线 Re(λ)=0</span>
           </div>
           <div class="canvas-wrap"><canvas id="cvStability"></canvas></div>
         </div>
@@ -3337,7 +3362,7 @@ LVRT (V_p &lt; 0.9 pu):  i_q,cmd = -min(I_max, K_q (0.9 - V_p)),  |i_d,cmd| ≤ 
 <script>
 // === js/charts.js ===
 /**
- * High-DPI HTML5 Canvas 2D Precision Scientific Instruments for Weak Grid & GFM/VSG Lab:
+ * Canvas 2D plotting modules for WeakGrid-GFM Lab:
  * 1. Multi-Channel Digital Oscilloscope (dq RMS/Power/Freq + 3-phase instantaneous abc EMT)
  * 2. Power-Angle Phase Portrait (delta vs df) & P-delta Static/Transient Curve
  * 3. Synchronous-Frame Real-Time Phasor Diagram
@@ -4978,6 +5003,9 @@ LVRT (V_p &lt; 0.9 pu):  i_q,cmd = -min(I_max, K_q (0.9 - V_p)),  |i_d,cmd| ≤ 
       kpi_mode: "主导模态",
       status_idle: "10 kHz RK4 · 小信号线性化模型有效",
       status_large_sig: "大信号限幅/LVRT 生效：小信号阻抗判据 (GNC / Bode / 极点) 暂不适用，请以时域波形与相轨迹为准",
+      status_trip_gfl: "GFL 已失步发散跳闸 (TRIP) — 可点击「重置」或调高 SCR / 降低 f_PLL 重新测试",
+      status_trip_gfm: "GFM 已失步发散跳闸 (TRIP) — 可点击「重置」或增大阻尼 D / 调整参数重新测试",
+      status_trip_both: "GFL 与 GFM 均已失步发散跳闸 (TRIP) — 可点击「重置」并调整电网或控制器参数",
       inst_scope: "数字示波器 (10 kHz RK4)",
       tab_dq: "dq 波形",
       tab_abc: "三相 abc",
@@ -4987,7 +5015,7 @@ LVRT (V_p &lt; 0.9 pu):  i_q,cmd = -min(I_max, K_q (0.9 - V_p)),  |i_d,cmd| ≤ 
       tab_poles: "极点/参与",
       tab_heatmap: "稳定域相图",
       hm_gfm: "GFM 相图",
-      hm_hint: "点击相图跳转工况 · 白线 Re(λ)=0",
+      hm_hint: "点击跳转工况 · 白线 Re(λ)=0",
       inst_phase: "功角轨迹与静态极限",
       tab_portrait: "相轨迹 δ-Δf",
       tab_pdelta: "功角曲线 P-δ",
@@ -5031,7 +5059,7 @@ LVRT (V_p &lt; 0.9 pu):  i_q,cmd = -min(I_max, K_q (0.9 - V_p)),  |i_d,cmd| ≤ 
       var_vsg: "VSG Virtual Adm",
       var_droop: "P-f Droop DVC",
       lbl_j: "Virtual Inertia J = 2H",
-      hint_j_na: "(N/A in Droop)",
+      hint_j_na: "(N/A)",
       lbl_d: "Virtual Damping D",
       lbl_xv: "Virtual Reactance X_v",
       lbl_kq: "Q-V Droop k_q",
@@ -5044,6 +5072,9 @@ LVRT (V_p &lt; 0.9 pu):  i_q,cmd = -min(I_max, K_q (0.9 - V_p)),  |i_d,cmd| ≤ 
       kpi_mode: "Dominant Mode",
       status_idle: "10 kHz RK4 · Small-signal linearized model valid",
       status_large_sig: "Large-signal limiter / LVRT active — small-signal GNC, Bode, and s-plane poles do not apply during saturation",
+      status_trip_gfl: "GFL tripped (loss of synchronism) — click Reset or raise SCR / lower f_PLL to retest",
+      status_trip_gfm: "GFM tripped (loss of synchronism) — click Reset or raise damping D to retest",
+      status_trip_both: "Both GFL and GFM tripped (loss of synchronism) — click Reset and adjust grid/controller parameters",
       inst_scope: "Oscilloscope (10 kHz RK4)",
       tab_dq: "dq Traces",
       tab_abc: "3-Ph abc",
@@ -5053,7 +5084,7 @@ LVRT (V_p &lt; 0.9 pu):  i_q,cmd = -min(I_max, K_q (0.9 - V_p)),  |i_d,cmd| ≤ 
       tab_poles: "Poles & PF",
       tab_heatmap: "Phase Map",
       hm_gfm: "GFM Map",
-      hm_hint: "Click map to jump · White contour: Re(λ)=0",
+      hm_hint: "Click to jump · White: Re(λ)=0",
       inst_phase: "Power-Angle Trajectory",
       tab_portrait: "Phase δ-Δf",
       tab_pdelta: "Curve P-δ",
@@ -5083,9 +5114,13 @@ LVRT (V_p &lt; 0.9 pu):  i_q,cmd = -min(I_max, K_q (0.9 - V_p)),  |i_d,cmd| ≤ 
     currentPreset: "weak_pll_instability",
     preTripScr: null,
     noticeKey: null,
+    largeSigHoldUntil: 0,
+    lastLargeSigTags: [],
     anGFL: null,
     anGFM: null,
   };
+
+  const LARGE_SIG_HOLD_MS = 500;
 
   const sim = new P.TwinLabSimulator();
 
@@ -5207,8 +5242,14 @@ LVRT (V_p &lt; 0.9 pu):  i_q,cmd = -min(I_max, K_q (0.9 - V_p)),  |i_d,cmd| ≤ 
     return tags;
   }
 
+  function clearLargeSigHold() {
+    state.largeSigHoldUntil = 0;
+    state.lastLargeSigTags = [];
+  }
+
   function isLargeSignalActive() {
-    return activeLargeSignalReasons().length > 0;
+    if (activeLargeSignalReasons().length > 0) return true;
+    return state.lastLargeSigTags.length > 0 && performance.now() < state.largeSigHoldUntil;
   }
 
   function updateStatusStrip() {
@@ -5219,18 +5260,48 @@ LVRT (V_p &lt; 0.9 pu):  i_q,cmd = -min(I_max, K_q (0.9 - V_p)),  |i_d,cmd| ≤ 
     if (!strip || !txt) return;
 
     const dict = I18N[state.lang];
-    const tags = activeLargeSignalReasons();
-    if (tags.length > 0) {
-      strip.className = "status-strip state-warn";
-      txt.textContent = dict.status_large_sig;
+
+    // Priority 1: Diverged / TRIP state (never fall back to "model valid" after loss of synchronism)
+    const gflTripped = state.viewMode !== "gfm" && sim.gflDiverged;
+    const gfmTripped = state.viewMode !== "gfl" && sim.gfmDiverged;
+    if (gflTripped || gfmTripped) {
+      const tripTags = [];
+      if (gflTripped) tripTags.push("GFL-TRIP");
+      if (gfmTripped) tripTags.push("GFM-TRIP");
+      strip.className = "status-strip state-danger";
+      txt.textContent = gflTripped && gfmTripped
+        ? dict.status_trip_both
+        : (gflTripped ? dict.status_trip_gfl : dict.status_trip_gfm);
       if (tagsEl) {
-        tagsEl.textContent = tags.join(" · ");
+        tagsEl.textContent = tripTags.join(" · ");
         tagsEl.hidden = false;
       }
       if (closeBtn) closeBtn.hidden = true;
       return;
     }
 
+    // Priority 2: Active or 500 ms latched large-signal / LVRT limiter state (prevents 20+ Hz flicker)
+    const now = performance.now();
+    const activeTags = activeLargeSignalReasons();
+    if (activeTags.length > 0) {
+      state.lastLargeSigTags = activeTags;
+      state.largeSigHoldUntil = now + LARGE_SIG_HOLD_MS;
+    }
+    const latched = state.lastLargeSigTags.length > 0 && now < state.largeSigHoldUntil;
+    if (activeTags.length > 0 || latched) {
+      const displayTags = activeTags.length > 0 ? activeTags : state.lastLargeSigTags;
+      strip.className = "status-strip state-warn";
+      txt.textContent = dict.status_large_sig;
+      if (tagsEl) {
+        tagsEl.textContent = displayTags.join(" · ");
+        tagsEl.hidden = false;
+      }
+      if (closeBtn) closeBtn.hidden = true;
+      return;
+    }
+    state.lastLargeSigTags = [];
+
+    // Priority 3: Dismissible info/export notice
     if (state.noticeKey && dict[state.noticeKey]) {
       strip.className = "status-strip state-info";
       txt.textContent = dict[state.noticeKey];
@@ -5239,6 +5310,7 @@ LVRT (V_p &lt; 0.9 pu):  i_q,cmd = -min(I_max, K_q (0.9 - V_p)),  |i_d,cmd| ≤ 
       return;
     }
 
+    // Priority 4: Idle small-signal valid state
     strip.className = "status-strip";
     txt.textContent = dict.status_idle;
     if (tagsEl) tagsEl.hidden = true;
@@ -5333,6 +5405,7 @@ LVRT (V_p &lt; 0.9 pu):  i_q,cmd = -min(I_max, K_q (0.9 - V_p)),  |i_d,cmd| ≤ 
     if (!pr) return;
     state.currentPreset = key;
     state.preTripScr = null;
+    clearLargeSigHold();
     const keepVariant = sim.gfm.variant || "vsg_va";
     Object.assign(sim.grid, P.defaultGrid(), pr.grid);
     Object.assign(sim.gfl, P.defaultGFL(), pr.gfl);
@@ -5500,6 +5573,7 @@ LVRT (V_p &lt; 0.9 pu):  i_q,cmd = -min(I_max, K_q (0.9 - V_p)),  |i_d,cmd| ≤ 
   });
   bindSegmented("gfmVariantSeg", (v) => {
     sim.gfm.variant = v;
+    clearLargeSigHold();
     syncSlidersFromSim();
     sim.reset();
     sim.stepDuration(0.10);
@@ -5592,6 +5666,7 @@ LVRT (V_p &lt; 0.9 pu):  i_q,cmd = -min(I_max, K_q (0.9 - V_p)),  |i_d,cmd| ≤ 
     const pt = heatmapCoordsFromEvent(e);
     if (!pt) return;
     state.preTripScr = null;
+    clearLargeSigHold();
     if (pt.hm.mapKind === "gfl_scr_pll") {
       sim.grid.scr = Math.round(pt.x * 20) / 20;
       sim.gfl.f_pll = Math.round(pt.y * 2) / 2;
@@ -5627,6 +5702,7 @@ LVRT (V_p &lt; 0.9 pu):  i_q,cmd = -min(I_max, K_q (0.9 - V_p)),  |i_d,cmd| ≤ 
       state.preTripScr = null;
       syncSlidersFromSim();
     }
+    clearLargeSigHold();
     sim.reset();
     scheduleSmallSignalAnalysis(true, false);
     renderAll();
@@ -5773,6 +5849,7 @@ LVRT (V_p &lt; 0.9 pu):  i_q,cmd = -min(I_max, K_q (0.9 - V_p)),  |i_d,cmd| ≤ 
         const parsed = JSON.parse(String(reader.result));
         const meta = sim.importCaseJSON(parsed);
         state.preTripScr = null;
+        clearLargeSigHold();
         state.viewMode = meta.viewMode || "twin";
         $("viewModeSeg").querySelectorAll("button").forEach((b) => {
           b.classList.toggle("active", b.getAttribute("data-val") === state.viewMode);
