@@ -119,7 +119,7 @@ PYTHONPATH=python python -m weak_grid_lab.bundle --check
   author  = {Wu, Jiawei},
   title   = {WeakGrid-GFM Lab: Interactive Weak-Grid Stability Laboratory for GFL and Grid-Forming (GFM/VSG & Droop-DVC) Inverters},
   year    = {2026},
-  version = {0.3.0},
+  version = {0.3.1},
   url     = {https://github.com/hhxx6666/weak-grid-lab},
   license = {MIT}
 }

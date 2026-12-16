@@ -5,6 +5,14 @@ All notable changes to **WeakGrid-GFM Lab** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.1] - 2026-12-16
+
+### Fixed
+- **KPI row no longer wraps at 1280 px**: `.kpi-metrics` is a fixed-minimum 5-column single-row grid with `white-space: nowrap` titles and compact column widths up to 1360 px, so KPI cards keep their height instead of jumping by 36.9 px during a run.
+- **Status strip stops flickering during SSO**: large-signal / LVRT alerts are latched for 500 ms (`LARGE_SIG_HOLD_MS`) and cleared immediately on reset or preset switch, removing the ~22 Hz flicker as oscillation peaks cross the threshold.
+- **Trip state gets its own branch**: when GFL or GFM diverges, the status strip shows a red `GFL-TRIP` / `GFM-TRIP` warning (`.state-danger`) instead of falling back to the idle "small-signal model valid" message.
+- Shorter English sub-bar copy at 1280 px (`Click to jump · White: Re(λ)=0`) and `(N/A)` labels for `droop_dvc` avoid ellipsis truncation and wrapped labels; `charts.js` header comment reworded to a plain module description.
+
 ## [0.3.0] - 2026-12-16
 
 ### Added
