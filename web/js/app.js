@@ -423,6 +423,7 @@
     Object.assign(sim.gfl, P.defaultGFL(), pr.gfl);
     Object.assign(sim.gfm, P.defaultGFM(), pr.gfm, { variant: keepVariant });
     syncSlidersFromSim();
+    $("presetSelect").value = key;
     $("presetDesc").textContent = state.lang === "zh" ? pr.desc_zh : pr.desc_en;
 
     sim.reset();

@@ -5338,6 +5338,7 @@ LVRT (V_p &lt; 0.9 pu):  i_q,cmd = -min(I_max, K_q (0.9 - V_p)),  |i_d,cmd| ≤ 
     Object.assign(sim.gfl, P.defaultGFL(), pr.gfl);
     Object.assign(sim.gfm, P.defaultGFM(), pr.gfm, { variant: keepVariant });
     syncSlidersFromSim();
+    $("presetSelect").value = key;
     $("presetDesc").textContent = state.lang === "zh" ? pr.desc_zh : pr.desc_en;
 
     sim.reset();
