@@ -1,7 +1,8 @@
 /**
  * WeakGrid-GFM Lab — Interactive Application Controller
  * Drives 60 FPS real-time RK4 simulation, live small-signal impedance/eigenvalue
- * recomputation, presets, fault injection, bilingual i18n, and CSV export.
+ * recomputation, numeric controls, canvas readouts, presets, fault injection,
+ * bilingual i18n, and CSV / Case JSON export.
  */
 
 (function () {
@@ -13,124 +14,136 @@
   // Internationalization dictionary
   const I18N = {
     zh: {
-      title: "弱电网与构网型逆变器（GFM / VSG）交互式失稳实验室",
-      mode_twin: "双机对比 GFL vs GFM",
+      page_title: "WeakGrid-GFM Lab — 弱电网与构网型逆变器失稳实验室",
+      title: "WeakGrid-GFM Lab",
+      mode_twin: "双机对比",
       pause: "暂停",
       play: "运行",
-      reset: "重置平衡",
-      export_csv: "导出 GFL/GFM CSV",
-      export_csv_pair: "导出 GFM + GFL 配对 CSV（TraceLab 对比）",
-      export_csv_gfm: "导出 GFM 时域仿真 CSV",
-      export_csv_gfl: "导出 GFL 时域仿真 CSV",
-      export_csv_twin: "导出合并双机 CSV（全通道）",
-      open_tracelab: "在 TraceLab CSV 中定量对比 ↗",
-      export_no_trigger_hint: "提示：当前窗口无扰动事件，在 TraceLab 中请选「首个采样点 / First sample」对齐，或先触发一次扰动再导出。",
-      export_json: "导出工况",
-      import_json: "导入工况",
-      theory_btn: "方程与适用域",
-      sec_presets: "典型失稳与故障场景",
-      sec_disturb: "一键扰动与故障注入",
-      ev_sag: "⚡ 深度短路 LVRT",
-      ev_phase: "📐 相位跳变 -35°",
-      ev_freq: "📉 频率跌落 -0.5Hz",
-      ev_pstep: "📈 功率阶跃 +0.2",
-      ev_scr: "🔌 N-1 线路跳闸 (SCR 骤降至 1.4)",
-      sec_grid: "交流弱电网参数",
+      reset: "重置",
+      data_menu: "数据 / 导出",
+      export_csv_pair: "导出 GFM + GFL 配对 CSV (TraceLab)",
+      export_csv_gfm: "导出 GFM 时域 CSV",
+      export_csv_gfl: "导出 GFL 时域 CSV",
+      export_csv_twin: "导出合并双机 CSV",
+      open_tracelab: "打开 TraceLab CSV 对比 ↗",
+      export_no_trigger_hint: "当前窗口无扰动事件：在 TraceLab 中可选「首个采样点」对齐，或先注入一次扰动再导出。",
+      export_pair_done: "已触发 GFM + GFL 配对 CSV 下载；如浏览器提示多文件下载请选择允许，或分项单独导出。",
+      export_json: "导出工况 JSON",
+      import_json: "导入工况 JSON",
+      theory_btn: "模型说明",
+      sec_presets: "典型场景",
+      sec_core: "核心参数",
+      sec_disturb: "扰动注入",
+      sec_advanced: "进阶参数与限流选项",
+      sec_grid: "交流电网与功率指令",
+      sec_gfm: "GFM 阻抗与穿越限流",
+      sec_gfl: "GFL (SRF-PLL) 参数",
+      ev_sag: "深度短路 LVRT",
+      ev_phase: "相位跳变 -35°",
+      ev_freq: "频率跌落 -0.5Hz",
+      ev_pstep: "功率阶跃 +0.2",
+      ev_scr: "N-1 线路跳闸 (SCR → 1.4)",
       lbl_scr: "短路比 SCR",
       lbl_xr: "电网阻抗比 X/R",
-      lbl_pref: "有功功率指令 P_ref (pu)",
-      lbl_qref: "无功功率指令 Q_ref (pu)",
-      sec_gfm: "构网型 GFM 控制架构",
+      lbl_pref: "有功指令 P_ref",
+      lbl_qref: "无功指令 Q_ref",
       var_vsg: "VSG 虚拟导纳",
       var_droop: "P-f 下垂直控",
-      lbl_j: "虚拟惯量 J = 2H (s)",
-      hint_j_na: "(下垂模式不适用)",
-      hm_gfm: "GFM 相图",
-      page_title: "WeakGrid-GFM Lab — 弱电网与构网型逆变器失稳实验室",
-      lbl_d: "虚拟阻尼系数 D (pu)",
-      lbl_xv: "虚拟同步电抗 X_v (pu)",
-      lbl_kq: "Q-V 下垂系数 k_q",
+      lbl_j: "虚拟惯量 J = 2H",
+      hint_j_na: "(下垂不适用)",
+      lbl_d: "虚拟阻尼 D",
+      lbl_xv: "虚拟电抗 X_v",
+      lbl_kq: "Q-V 下垂 k_q",
       lbl_vilvrt: "自适应虚拟阻抗 LVRT 限流",
       lbl_pfreeze: "故障期有功降载防功角失步",
-      sec_gfl: "跟网型 GFL (SRF-PLL) 控制",
-      lbl_fpll: "锁相环带宽 f_PLL (Hz)",
+      lbl_fpll: "锁相环带宽 f_PLL",
       lbl_zpll: "PLL 阻尼比 ζ_PLL",
-      lbl_kff: "电压前馈系数 k_ff",
+      lbl_kff: "电压前馈 k_ff",
       lbl_gfllvrt: "LVRT 无功电流优先支撑",
       kpi_mode: "主导模态",
-      inst_scope: "实时数字示波器 (10 kHz RK4)",
-      tab_dq: "dq 频率/功率/电压",
-      tab_abc: "三相瞬时 abc EMT",
-      inst_stab: "小信号阻抗稳定性分析仪",
+      status_idle: "10 kHz RK4 · 小信号线性化模型有效",
+      status_large_sig: "大信号限幅/LVRT 生效：小信号阻抗判据 (GNC / Bode / 极点) 暂不适用，请以时域波形与相轨迹为准",
+      inst_scope: "数字示波器 (10 kHz RK4)",
+      tab_dq: "dq 波形",
+      tab_abc: "三相 abc",
+      inst_stab: "小信号稳定性",
       tab_nyq: "奈奎斯特",
       tab_bode: "波特图",
       tab_poles: "极点/参与",
       tab_heatmap: "稳定域相图",
-      inst_phase: "功角动态轨迹与静态极限",
+      hm_gfm: "GFM 相图",
+      hm_hint: "点击相图跳转工况 · 白线 Re(λ)=0",
+      inst_phase: "功角轨迹与静态极限",
       tab_portrait: "相轨迹 δ-Δf",
       tab_pdelta: "功角曲线 P-δ",
-      inst_phasor: "同步旋转相量图 (D-Q 帧)",
-      modal_title: "电气内核数学模型、文献基准与适用域",
+      inst_phasor: "同步旋转相量图 (D-Q)",
+      modal_title: "电气内核数学模型与适用域",
     },
     en: {
-      title: "Weak Grid & Grid-Forming (GFM / VSG) Instability Lab",
-      mode_twin: "Twin: GFL vs GFM",
+      page_title: "WeakGrid-GFM Lab — Weak Grid & GFM/VSG Instability Lab",
+      title: "WeakGrid-GFM Lab",
+      mode_twin: "Twin",
       pause: "Pause",
       play: "Run",
-      reset: "Reset Eq",
-      export_csv: "GFL/GFM CSV",
+      reset: "Reset",
+      data_menu: "Data / Export",
       export_csv_pair: "Export GFM + GFL Pair CSV (TraceLab)",
       export_csv_gfm: "Export GFM Time-Domain CSV",
       export_csv_gfl: "Export GFL Time-Domain CSV",
       export_csv_twin: "Export Combined Twin CSV",
-      open_tracelab: "Compare in TraceLab CSV ↗",
-      export_no_trigger_hint: "Note: No disturbance edge in the current window — select \"First sample\" alignment in TraceLab CSV, or inject a disturbance before exporting.",
-      export_json: "Export Case",
-      import_json: "Import Case",
-      theory_btn: "Model & Scope",
-      sec_presets: "Curated Instability Scenarios",
-      sec_disturb: "One-Click Disturbance Injectors",
-      ev_sag: "⚡ Deep Sag LVRT",
-      ev_phase: "📐 Phase Jump -35°",
-      ev_freq: "📉 Freq Drop -0.5Hz",
-      ev_pstep: "📈 Power Step +0.2",
-      ev_scr: "🔌 N-1 Line Trip (SCR → 1.4)",
-      sec_grid: "Weak AC Grid Parameters",
+      open_tracelab: "Open TraceLab CSV ↗",
+      export_no_trigger_hint: "No disturbance edge in window — choose \"First sample\" in TraceLab CSV, or inject a disturbance first.",
+      export_pair_done: "Triggered GFM + GFL pair download; allow multiple downloads if prompted, or export each file separately.",
+      export_json: "Export Case JSON",
+      import_json: "Import Case JSON",
+      theory_btn: "Model",
+      sec_presets: "Scenario",
+      sec_core: "Core Parameters",
+      sec_disturb: "Disturbance Injection",
+      sec_advanced: "Advanced Parameters & Limits",
+      sec_grid: "AC Grid & Power Setpoints",
+      sec_gfm: "GFM Impedance & LVRT",
+      sec_gfl: "GFL (SRF-PLL) Parameters",
+      ev_sag: "LVRT Sag 0.2pu",
+      ev_phase: "Phase -35°",
+      ev_freq: "Freq -0.5Hz",
+      ev_pstep: "Power +0.2pu",
+      ev_scr: "N-1 Line Trip (SCR → 1.4)",
       lbl_scr: "Short-Circuit Ratio (SCR)",
       lbl_xr: "Grid X/R Ratio",
-      lbl_pref: "Active Power P_ref (pu)",
-      lbl_qref: "Reactive Power Q_ref (pu)",
-      sec_gfm: "Grid-Forming Architecture",
+      lbl_pref: "Active Power P_ref",
+      lbl_qref: "Reactive Power Q_ref",
       var_vsg: "VSG Virtual Adm",
       var_droop: "P-f Droop DVC",
-      lbl_j: "Virtual Inertia J = 2H (s)",
+      lbl_j: "Virtual Inertia J = 2H",
       hint_j_na: "(N/A in Droop)",
-      hm_gfm: "GFM Map",
-      page_title: "WeakGrid-GFM Lab — Weak Grid & GFM/VSG Instability Lab",
-      lbl_d: "Virtual Damping D (pu)",
-      lbl_xv: "Virtual Reactance X_v (pu)",
-      lbl_kq: "Q-V Droop Gain k_q",
+      lbl_d: "Virtual Damping D",
+      lbl_xv: "Virtual Reactance X_v",
+      lbl_kq: "Q-V Droop k_q",
       lbl_vilvrt: "Adaptive Virtual-Z LVRT Limiter",
       lbl_pfreeze: "Fault Active-Power Freeze",
-      sec_gfl: "Grid-Following (GFL / SRF-PLL)",
-      lbl_fpll: "PLL Bandwidth f_PLL (Hz)",
+      lbl_fpll: "PLL Bandwidth f_PLL",
       lbl_zpll: "PLL Damping ζ_PLL",
       lbl_kff: "Voltage Feedforward k_ff",
       lbl_gfllvrt: "LVRT Reactive Priority",
       kpi_mode: "Dominant Mode",
-      inst_scope: "Real-Time Oscilloscope (10 kHz RK4)",
-      tab_dq: "dq Freq / Power / V",
-      tab_abc: "3-Phase abc EMT",
-      inst_stab: "Small-Signal Impedance Stability",
+      status_idle: "10 kHz RK4 · Small-signal linearized model valid",
+      status_large_sig: "Large-signal limiter / LVRT active — small-signal GNC, Bode, and s-plane poles do not apply during saturation",
+      inst_scope: "Oscilloscope (10 kHz RK4)",
+      tab_dq: "dq Traces",
+      tab_abc: "3-Ph abc",
+      inst_stab: "Stability",
       tab_nyq: "Nyquist",
       tab_bode: "Bode",
       tab_poles: "Poles & PF",
       tab_heatmap: "Phase Map",
-      inst_phase: "Power-Angle Trajectory & Limit",
+      hm_gfm: "GFM Map",
+      hm_hint: "Click map to jump · White contour: Re(λ)=0",
+      inst_phase: "Power-Angle Trajectory",
       tab_portrait: "Phase δ-Δf",
       tab_pdelta: "Curve P-δ",
-      inst_phasor: "Synchronous Phasor Diagram (D-Q)",
-      modal_title: "Electrical Kernel, External Benchmarks & Scope of Validity",
+      inst_phasor: "Synchronous Phasors (D-Q)",
+      modal_title: "Electrical Kernel, Benchmarks & Scope of Validity",
     },
   };
 
@@ -139,16 +152,22 @@
     lang: "zh",
     running: true,
     speed: 0.5,
-    viewMode: "twin",      // twin | gfl | gfm
-    scopeMode: "dq",       // dq | abc
-    stabTab: "nyquist",    // nyquist | bode | poles | heatmap
+    viewMode: "twin",          // twin | gfl | gfm
+    scopeMode: "dq",           // dq | abc
+    abcSource: "gfm",          // gfm | gfl (used in twin + abc mode)
+    showQ: true,
+    showIg: true,
+    scopeHoverX: null,
+    stabTab: "nyquist",        // nyquist | bode | poles | heatmap
+    stabHover: null,           // { px, py } for Nyquist/Bode/Poles readout
     heatmapKind: "gfl_scr_pll", // gfl_scr_pll | gfm_map
     heatmap: null,
     heatmapStale: false,
     heatmapHover: null,
-    portraitMode: "phase", // phase | pdelta
+    portraitMode: "phase",     // phase | pdelta
     currentPreset: "weak_pll_instability",
     preTripScr: null,
+    noticeKey: null,
     anGFL: null,
     anGFM: null,
   };
@@ -161,6 +180,19 @@
   const cvStability = $("cvStability");
   const cvPortrait = $("cvPortrait");
   const cvPhasor = $("cvPhasor");
+
+  function syncScopeToolbar() {
+    const isAbc = state.scopeMode === "abc";
+    const chWrap = $("scopeChannelToggles");
+    if (chWrap) chWrap.style.display = isAbc ? "none" : "inline-flex";
+    const abcSeg = $("abcSourceSeg");
+    if (abcSeg) {
+      abcSeg.style.display = isAbc && state.viewMode === "twin" ? "inline-flex" : "none";
+      abcSeg.querySelectorAll("button").forEach((b) => {
+        b.classList.toggle("active", b.getAttribute("data-val") === state.abcSource);
+      });
+    }
+  }
 
   function applyI18n() {
     const dict = I18N[state.lang];
@@ -177,19 +209,14 @@
       zhBody.hidden = state.lang !== "zh";
       enBody.hidden = state.lang === "zh";
     }
-    const noticeBanner = $("exportNoticeBanner");
-    if (noticeBanner && noticeBanner.classList.contains("active")) {
-      $("exportNoticeText").textContent = dict.export_no_trigger_hint;
-    }
     updatePlayPauseButton();
+    updateStatusStrip();
     populatePresets(true);
   }
 
   function updatePlayPauseButton() {
     const dict = I18N[state.lang];
-    $("btnPlayPause").innerHTML = state.running
-      ? `⏸ <span>${dict.pause}</span>`
-      : `▶ <span>${dict.play}</span>`;
+    $("btnPlayPause").textContent = state.running ? dict.pause : dict.play;
   }
 
   function populatePresets(keepSelected) {
@@ -208,32 +235,41 @@
     if (pr) $("presetDesc").textContent = state.lang === "zh" ? pr.desc_zh : pr.desc_en;
   }
 
+  function setControlValue(slId, numId, val, decimals) {
+    const sl = $(slId);
+    const num = $(numId);
+    if (sl) sl.value = String(val);
+    if (num) num.value = Number(val).toFixed(decimals);
+  }
+
   function syncSlidersFromSim() {
-    const g = sim.grid, l = sim.gfl, m = sim.gfm;
-    $("sl_scr").value = g.scr;        $("val_scr").textContent = g.scr.toFixed(2);
-    $("sl_xr").value = g.xr_ratio;    $("val_xr").textContent = g.xr_ratio.toFixed(1);
-    $("sl_pref").value = m.p_ref;     $("val_pref").textContent = m.p_ref.toFixed(2);
-    $("sl_qref").value = m.q_ref;     $("val_qref").textContent = m.q_ref.toFixed(2);
+    const g = sim.grid;
+    const l = sim.gfl;
+    const m = sim.gfm;
+    setControlValue("sl_scr", "num_scr", g.scr, 2);
+    setControlValue("sl_xr", "num_xr", g.xr_ratio, 1);
+    setControlValue("sl_pref", "num_pref", m.p_ref, 2);
+    setControlValue("sl_qref", "num_qref", m.q_ref, 2);
 
-    $("sl_j").value = m.j_virt;       $("val_j").textContent = m.j_virt.toFixed(1) + " s";
-    $("sl_d").value = m.d_virt;       $("val_d").textContent = m.d_virt.toFixed(1);
-    $("sl_xv").value = m.x_v;         $("val_xv").textContent = m.x_v.toFixed(2);
-    $("sl_kq").value = m.k_q;         $("val_kq").textContent = m.k_q.toFixed(2);
-    $("chk_vilvrt").checked = !!m.vi_lvrt_enabled;
-    $("chk_pfreeze").checked = !!m.p_freeze_lvrt;
+    setControlValue("sl_j", "num_j", m.j_virt, 1);
+    setControlValue("sl_d", "num_d", m.d_virt, 1);
+    setControlValue("sl_xv", "num_xv", m.x_v, 2);
+    setControlValue("sl_kq", "num_kq", m.k_q, 2);
+    $("chk_vilvrt").checked = Boolean(m.vi_lvrt_enabled);
+    $("chk_pfreeze").checked = Boolean(m.p_freeze_lvrt);
 
-    $("sl_fpll").value = l.f_pll;     $("val_fpll").textContent = l.f_pll.toFixed(1) + " Hz";
-    $("sl_zpll").value = l.zeta_pll;  $("val_zpll").textContent = l.zeta_pll.toFixed(2);
-    $("sl_kff").value = l.k_ff;       $("val_kff").textContent = l.k_ff.toFixed(2);
-    $("chk_gfllvrt").checked = !!l.lvrt_enabled;
+    setControlValue("sl_fpll", "num_fpll", l.f_pll, 1);
+    setControlValue("sl_zpll", "num_zpll", l.zeta_pll, 2);
+    setControlValue("sl_kff", "num_kff", l.k_ff, 2);
+    $("chk_gfllvrt").checked = Boolean(l.lvrt_enabled);
 
-    // Sync GFM variant segmented button & inertia slider state
     const v = m.variant || "vsg_va";
     const isDroop = v === "droop_dvc";
     $("gfmVariantSeg").querySelectorAll("button").forEach((b) => {
       b.classList.toggle("active", b.getAttribute("data-val") === v);
     });
     $("sl_j").disabled = isDroop;
+    $("num_j").disabled = isDroop;
     $("row_j").style.opacity = isDroop ? "0.48" : "1";
     const jHint = $("hint_j_na");
     if (jHint) jHint.style.display = isDroop ? "inline" : "none";
@@ -256,23 +292,63 @@
     return tags;
   }
 
-  function updateLargeSignalBanner() {
-    const banner = $("largeSignalBanner");
-    if (!banner) return;
-    const tags = activeLargeSignalReasons();
-    if (tags.length > 0) {
-      banner.classList.add("active");
-      $("largeSignalText").textContent = state.lang === "zh"
-        ? "⚠ 当前处于 LVRT / 饱和限幅大信号暂态：小信号阻抗判据（GNC / Bode）与 s 平面特征值在此期间不成立，请以时域示波器与相轨迹为准。"
-        : "⚠ Large-Signal LVRT / Limiter Active: Small-signal criteria (GNC / Bode / s-plane) do NOT apply during saturation — rely on time-domain scope & phase portrait.";
-      $("largeSignalTags").textContent = tags.join(" · ");
-    } else {
-      banner.classList.remove("active");
-    }
-  }
-
   function isLargeSignalActive() {
     return activeLargeSignalReasons().length > 0;
+  }
+
+  function updateStatusStrip() {
+    const strip = $("statusStrip");
+    const txt = $("statusText");
+    const tagsEl = $("largeSignalTags");
+    const closeBtn = $("btnCloseNotice");
+    if (!strip || !txt) return;
+
+    const dict = I18N[state.lang];
+    const tags = activeLargeSignalReasons();
+    if (tags.length > 0) {
+      strip.className = "status-strip state-warn";
+      txt.textContent = dict.status_large_sig;
+      if (tagsEl) {
+        tagsEl.textContent = tags.join(" · ");
+        tagsEl.hidden = false;
+      }
+      if (closeBtn) closeBtn.hidden = true;
+      return;
+    }
+
+    if (state.noticeKey && dict[state.noticeKey]) {
+      strip.className = "status-strip state-info";
+      txt.textContent = dict[state.noticeKey];
+      if (tagsEl) tagsEl.hidden = true;
+      if (closeBtn) closeBtn.hidden = false;
+      return;
+    }
+
+    strip.className = "status-strip";
+    txt.textContent = dict.status_idle;
+    if (tagsEl) tagsEl.hidden = true;
+    if (closeBtn) closeBtn.hidden = true;
+  }
+
+  let noticeTimer = null;
+  function showStatusNotice(key, durationMs) {
+    state.noticeKey = key;
+    updateStatusStrip();
+    if (noticeTimer) clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => {
+      noticeTimer = null;
+      state.noticeKey = null;
+      updateStatusStrip();
+    }, durationMs || 8500);
+  }
+
+  function drawScopeNow() {
+    C.drawOscilloscope(cvScope, sim, state.viewMode, state.scopeMode, state.lang, {
+      abcSource: state.abcSource,
+      showQ: state.showQ,
+      showIg: state.showIg,
+      hoverX: state.scopeHoverX,
+    });
   }
 
   function drawStabilityNow() {
@@ -283,6 +359,7 @@
         heatmapStale: state.heatmapStale,
         sim,
         hoverPt: state.heatmapHover,
+        stabHover: state.stabHover,
         largeSignalActive: isLargeSignalActive(),
       }
     );
@@ -349,7 +426,6 @@
     $("presetDesc").textContent = state.lang === "zh" ? pr.desc_zh : pr.desc_en;
 
     sim.reset();
-    // Run 120 ms of calm pre-event trace, then schedule preset disturbance cleanly
     sim.stepDuration(0.12);
     if (autoInject && pr.event && pr.event.kind !== "none") {
       sim.injectEvent(Object.assign({}, pr.event, { t_start: sim.t + 0.08 }));
@@ -414,18 +490,17 @@
 
     $("kpiCardGFM").style.opacity = state.viewMode === "gfl" ? "0.38" : "1";
     $("kpiCardGFL").style.opacity = state.viewMode === "gfm" ? "0.38" : "1";
-    updateLargeSignalBanner();
+    updateStatusStrip();
   }
 
   function renderAll() {
     updateLiveTelemetry();
-    C.drawOscilloscope(cvScope, sim, state.viewMode, state.scopeMode, state.lang);
+    drawScopeNow();
     C.drawPhasePortrait(cvPortrait, sim, state.viewMode, state.portraitMode, state.lang);
     C.drawPhasorDiagram(cvPhasor, sim, state.viewMode, state.lang);
     drawStabilityNow();
   }
 
-  // Bind segmented button groups
   function bindSegmented(containerId, onChange) {
     const el = $(containerId);
     el.querySelectorAll("button").forEach((btn) => {
@@ -439,24 +514,64 @@
     });
   }
 
-  function bindSlider(id, valId, fmt, onVal) {
-    const sl = $(id);
-    const vl = $(valId);
+  function bindParamControl(slId, numId, decimals, onVal) {
+    const sl = $(slId);
+    const num = $(numId);
+    const minVal = Number.parseFloat(sl.min);
+    const maxVal = Number.parseFloat(sl.max);
+
     sl.addEventListener("input", () => {
-      const v = parseFloat(sl.value);
-      vl.textContent = fmt(v);
+      const v = Number.parseFloat(sl.value);
+      if (!Number.isFinite(v)) return;
+      if (num) num.value = v.toFixed(decimals);
       onVal(v);
-      scheduleSmallSignalAnalysis(false);
+      scheduleSmallSignalAnalysis(false, false);
     });
+
+    if (num) {
+      const commitNumeric = () => {
+        const raw = Number.parseFloat(num.value);
+        if (!Number.isFinite(raw)) {
+          num.value = Number.parseFloat(sl.value).toFixed(decimals);
+          return;
+        }
+        const clamped = Math.min(maxVal, Math.max(minVal, raw));
+        sl.value = String(clamped);
+        num.value = clamped.toFixed(decimals);
+        onVal(clamped);
+        scheduleSmallSignalAnalysis(true, false);
+      };
+      num.addEventListener("change", commitNumeric);
+      num.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          commitNumeric();
+          num.blur();
+        }
+      });
+    }
   }
 
-  // Wire all controls
-  bindSegmented("viewModeSeg", (v) => { state.viewMode = v; renderAll(); });
-  bindSegmented("speedSeg", (v) => { state.speed = parseFloat(v); });
-  bindSegmented("scopeModeSeg", (v) => { state.scopeMode = v; renderAll(); });
+  // Wire segmented controls
+  bindSegmented("viewModeSeg", (v) => {
+    state.viewMode = v;
+    syncScopeToolbar();
+    renderAll();
+  });
+  bindSegmented("speedSeg", (v) => { state.speed = Number.parseFloat(v); });
+  bindSegmented("scopeModeSeg", (v) => {
+    state.scopeMode = v;
+    syncScopeToolbar();
+    drawScopeNow();
+  });
+  bindSegmented("abcSourceSeg", (v) => {
+    state.abcSource = v;
+    drawScopeNow();
+  });
   bindSegmented("stabTabSeg", (v) => {
     state.stabTab = v;
-    $("heatmapKindSeg").style.display = v === "heatmap" ? "inline-flex" : "none";
+    state.stabHover = null;
+    state.heatmapHover = null;
+    $("heatmapSubbar").classList.toggle("active", v === "heatmap");
     cvStability.style.cursor = v === "heatmap" ? "crosshair" : "default";
     if (v === "heatmap" && (!state.heatmap || state.heatmapStale)) {
       recomputeHeatmapIfVisible();
@@ -477,25 +592,51 @@
   });
   bindSegmented("portraitSeg", (v) => { state.portraitMode = v; renderAll(); });
 
-  bindSlider("sl_scr", "val_scr", (v) => v.toFixed(2), (v) => {
+  // Scope dashed channel visibility toggles
+  $("btnToggleQ").addEventListener("click", () => {
+    state.showQ = !state.showQ;
+    $("btnToggleQ").classList.toggle("active", state.showQ);
+    drawScopeNow();
+  });
+  $("btnToggleIg").addEventListener("click", () => {
+    state.showIg = !state.showIg;
+    $("btnToggleIg").classList.toggle("active", state.showIg);
+    drawScopeNow();
+  });
+
+  // Wire slider + numeric input pairs
+  bindParamControl("sl_scr", "num_scr", 2, (v) => {
     sim.grid.scr = v;
     state.preTripScr = null;
     if (state.heatmapKind === "gfm_map" && sim.gfm.variant !== "droop_dvc") markHeatmapStale();
   });
-  bindSlider("sl_xr", "val_xr", (v) => v.toFixed(1), (v) => { sim.grid.xr_ratio = v; markHeatmapStale(); });
-  bindSlider("sl_pref", "val_pref", (v) => v.toFixed(2), (v) => { sim.gfl.p_ref = v; sim.gfm.p_ref = v; markHeatmapStale(); });
-  bindSlider("sl_qref", "val_qref", (v) => v.toFixed(2), (v) => { sim.gfl.q_ref = v; sim.gfm.q_ref = v; markHeatmapStale(); });
+  bindParamControl("sl_xr", "num_xr", 1, (v) => { sim.grid.xr_ratio = v; markHeatmapStale(); });
+  bindParamControl("sl_pref", "num_pref", 2, (v) => { sim.gfl.p_ref = v; sim.gfm.p_ref = v; markHeatmapStale(); });
+  bindParamControl("sl_qref", "num_qref", 2, (v) => { sim.gfl.q_ref = v; sim.gfm.q_ref = v; markHeatmapStale(); });
 
-  bindSlider("sl_j", "val_j", (v) => v.toFixed(1) + " s", (v) => { sim.gfm.j_virt = v; });
-  bindSlider("sl_d", "val_d", (v) => v.toFixed(1), (v) => { sim.gfm.d_virt = v; });
-  bindSlider("sl_xv", "val_xv", (v) => v.toFixed(2), (v) => { sim.gfm.x_v = v; markHeatmapStale(); });
-  bindSlider("sl_kq", "val_kq", (v) => v.toFixed(2), (v) => { sim.gfm.k_q = v; markHeatmapStale(); });
+  bindParamControl("sl_j", "num_j", 1, (v) => { sim.gfm.j_virt = v; });
+  bindParamControl("sl_d", "num_d", 1, (v) => { sim.gfm.d_virt = v; });
+  bindParamControl("sl_xv", "num_xv", 2, (v) => { sim.gfm.x_v = v; markHeatmapStale(); });
+  bindParamControl("sl_kq", "num_kq", 2, (v) => { sim.gfm.k_q = v; markHeatmapStale(); });
 
-  bindSlider("sl_fpll", "val_fpll", (v) => v.toFixed(1) + " Hz", (v) => { sim.gfl.f_pll = v; });
-  bindSlider("sl_zpll", "val_zpll", (v) => v.toFixed(2), (v) => { sim.gfl.zeta_pll = v; markHeatmapStale(); });
-  bindSlider("sl_kff", "val_kff", (v) => v.toFixed(2), (v) => { sim.gfl.k_ff = v; markHeatmapStale(); });
+  bindParamControl("sl_fpll", "num_fpll", 1, (v) => { sim.gfl.f_pll = v; });
+  bindParamControl("sl_zpll", "num_zpll", 2, (v) => { sim.gfl.zeta_pll = v; markHeatmapStale(); });
+  bindParamControl("sl_kff", "num_kff", 2, (v) => { sim.gfl.k_ff = v; markHeatmapStale(); });
 
-  // Interactive Hover + Click-to-Jump on Stability Heatmap
+  // Oscilloscope hover crosshair readout
+  cvScope.addEventListener("mousemove", (e) => {
+    const rect = cvScope.getBoundingClientRect();
+    state.scopeHoverX = e.clientX - rect.left;
+    drawScopeNow();
+  });
+  cvScope.addEventListener("mouseleave", () => {
+    if (state.scopeHoverX !== null) {
+      state.scopeHoverX = null;
+      drawScopeNow();
+    }
+  });
+
+  // Stability analyzer hover & click-to-jump
   function heatmapCoordsFromEvent(e) {
     const meta = cvStability._heatmapRect;
     if (!meta || state.stabTab !== "heatmap") return null;
@@ -514,19 +655,27 @@
   }
 
   cvStability.addEventListener("mousemove", (e) => {
-    if (state.stabTab !== "heatmap") return;
-    state.heatmapHover = heatmapCoordsFromEvent(e);
+    const rect = cvStability.getBoundingClientRect();
+    if (state.stabTab === "heatmap") {
+      state.heatmapHover = heatmapCoordsFromEvent(e);
+      state.stabHover = null;
+    } else {
+      state.heatmapHover = null;
+      state.stabHover = { px: e.clientX - rect.left, py: e.clientY - rect.top };
+    }
     drawStabilityNow();
   });
   cvStability.addEventListener("mouseleave", () => {
-    if (state.heatmapHover) {
+    if (state.heatmapHover || state.stabHover) {
       state.heatmapHover = null;
+      state.stabHover = null;
       drawStabilityNow();
     }
   });
   cvStability.addEventListener("click", (e) => {
     const pt = heatmapCoordsFromEvent(e);
     if (!pt) return;
+    state.preTripScr = null;
     if (pt.hm.mapKind === "gfl_scr_pll") {
       sim.grid.scr = Math.round(pt.x * 20) / 20;
       sim.gfl.f_pll = Math.round(pt.y * 2) / 2;
@@ -540,7 +689,6 @@
     syncSlidersFromSim();
     sim.reset();
     sim.stepDuration(0.08);
-    // Inject a gentle 0.05 pu power nudge so unstable modes visibly excite right away!
     sim.injectEvent({ kind: "p_step", dp_step: 0.05, t_start: sim.t + 0.03 });
     scheduleSmallSignalAnalysis(true, false);
     renderAll();
@@ -575,7 +723,6 @@
     }
   }
 
-  // One-click disturbance buttons
   $("btnFaultSag").addEventListener("click", () => {
     ensureRunningForDisturbance();
     sim.injectEvent({ kind: "sag", duration: 0.25, v_sag: 0.20 });
@@ -601,7 +748,7 @@
     scheduleSmallSignalAnalysis(true, false);
   });
 
-  // CSV Export (GFL / GFM paired for TraceLab CSV, individual, or combined twin)
+  // Data / Export dropdown & CSV / Case JSON I/O
   function triggerCsvDownload(csvText, filename) {
     const blob = new Blob([csvText], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
@@ -623,24 +770,14 @@
     return `SCR${sim.grid.scr.toFixed(2)}_t${sim.t.toFixed(1)}s`;
   }
 
-  let noticeTimer = null;
-  function showNoTriggerNoticeIfNeeded() {
-    const banner = $("exportNoticeBanner");
-    if (!banner) return;
-    if (sim.hasExportTriggerEdge()) {
-      banner.classList.remove("active");
-      return;
-    }
-    $("exportNoticeText").textContent = I18N[state.lang].export_no_trigger_hint;
-    banner.classList.add("active");
-    if (noticeTimer) clearTimeout(noticeTimer);
-    noticeTimer = setTimeout(() => banner.classList.remove("active"), 9000);
-  }
-
   if ($("btnCloseNotice")) {
     $("btnCloseNotice").addEventListener("click", () => {
-      $("exportNoticeBanner").classList.remove("active");
-      if (noticeTimer) clearTimeout(noticeTimer);
+      state.noticeKey = null;
+      if (noticeTimer) {
+        clearTimeout(noticeTimer);
+        noticeTimer = null;
+      }
+      updateStatusStrip();
     });
   }
 
@@ -653,7 +790,7 @@
   });
 
   $("btnExportGFMCSV").addEventListener("click", () => {
-    showNoTriggerNoticeIfNeeded();
+    if (!sim.hasExportTriggerEdge()) showStatusNotice("export_no_trigger_hint", 9000);
     triggerCsvDownload(
       sim.exportInverterCSV("gfm"),
       `weak_grid_gfm_${sim.gfm.variant}_${csvTagSuffix()}.csv`
@@ -662,7 +799,7 @@
   });
 
   $("btnExportGFLCSV").addEventListener("click", () => {
-    showNoTriggerNoticeIfNeeded();
+    if (!sim.hasExportTriggerEdge()) showStatusNotice("export_no_trigger_hint", 9000);
     triggerCsvDownload(
       sim.exportInverterCSV("gfl"),
       `weak_grid_gfl_${csvTagSuffix()}.csv`
@@ -671,7 +808,7 @@
   });
 
   $("btnExportPairCSV").addEventListener("click", () => {
-    showNoTriggerNoticeIfNeeded();
+    const hasEdge = sim.hasExportTriggerEdge();
     const suffix = csvTagSuffix();
     triggerCsvDownload(
       sim.exportInverterCSV("gfm"),
@@ -682,7 +819,8 @@
         sim.exportInverterCSV("gfl"),
         `weak_grid_gfl_${suffix}.csv`
       );
-    }, 250);
+    }, 450);
+    showStatusNotice(hasEdge ? "export_pair_done" : "export_no_trigger_hint", 9000);
     closeCsvMenu();
   });
 
@@ -694,19 +832,6 @@
     closeCsvMenu();
   });
 
-  document.addEventListener("click", (e) => {
-    const wrap = $("csvExportDropdown");
-    if (wrap && !wrap.contains(e.target)) closeCsvMenu();
-  });
-
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") {
-      closeCsvMenu();
-      $("theoryModal").classList.remove("open");
-    }
-  });
-
-  // Reproducible Case JSON Export / Import (weak-grid-lab/case/v1)
   $("btnExportJSON").addEventListener("click", () => {
     const payload = sim.exportCaseJSON({ preset: state.currentPreset, viewMode: state.viewMode });
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8;" });
@@ -716,9 +841,13 @@
     a.download = `weak_grid_case_SCR${sim.grid.scr.toFixed(2)}_${sim.gfm.variant}.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+    closeCsvMenu();
   });
 
-  $("btnImportJSON").addEventListener("click", () => $("fileImportJSON").click());
+  $("btnImportJSON").addEventListener("click", () => {
+    closeCsvMenu();
+    $("fileImportJSON").click();
+  });
   $("fileImportJSON").addEventListener("change", (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
@@ -727,10 +856,12 @@
       try {
         const parsed = JSON.parse(String(reader.result));
         const meta = sim.importCaseJSON(parsed);
+        state.preTripScr = null;
         state.viewMode = meta.viewMode || "twin";
         $("viewModeSeg").querySelectorAll("button").forEach((b) => {
           b.classList.toggle("active", b.getAttribute("data-val") === state.viewMode);
         });
+        syncScopeToolbar();
         syncSlidersFromSim();
         sim.stepDuration(0.10);
         if (meta.event && meta.event.kind && meta.event.kind !== "none") {
@@ -746,7 +877,19 @@
     reader.readAsText(file);
   });
 
-  // Theory modal
+  document.addEventListener("click", (e) => {
+    const wrap = $("csvExportDropdown");
+    if (wrap && !wrap.contains(e.target)) closeCsvMenu();
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      closeCsvMenu();
+      $("theoryModal").classList.remove("open");
+    }
+  });
+
+  // Model reference modal
   $("btnTheory").addEventListener("click", () => $("theoryModal").classList.add("open"));
   $("btnCloseModal").addEventListener("click", () => $("theoryModal").classList.remove("open"));
   $("theoryModal").addEventListener("click", (e) => {
@@ -771,7 +914,7 @@
     if (state.running && elapsedSec > 0) {
       sim.stepDuration(elapsedSec * state.speed);
       updateLiveTelemetry();
-      C.drawOscilloscope(cvScope, sim, state.viewMode, state.scopeMode, state.lang);
+      drawScopeNow();
       C.drawPhasePortrait(cvPortrait, sim, state.viewMode, state.portraitMode, state.lang);
       C.drawPhasorDiagram(cvPhasor, sim, state.viewMode, state.lang);
       const curLargeSig = isLargeSignalActive();
@@ -784,10 +927,11 @@
   }
 
   // Expose handle for automated testing & inspection
-  window.__WeakGridLab = { sim, state, loadPreset, renderAll };
+  window.__WeakGridLab = { sim, state, loadPreset, renderAll, syncSlidersFromSim, recomputeHeatmapIfVisible };
 
-  // Boot with the iconic Weak Grid PLL Instability vs GFM stability preset!
+  // Boot with weak-grid PLL instability vs GFM scenario
   applyI18n();
+  syncScopeToolbar();
   loadPreset("weak_pll_instability", true);
   requestAnimationFrame(tick);
 })();
