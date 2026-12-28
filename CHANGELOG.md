@@ -5,6 +5,18 @@ All notable changes to **WeakGrid-GFM Lab** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.2] - 2026-12-29
+
+### Fixed
+- **Exported cases replay at the original disturbance time**: `exportCaseJSON()` writes the event's actual `t_start` instead of pinning it to 0.25 s, importing no longer reschedules the event, and stale injected events are cleared on reset. `weak-grid-lab run-case` simulates up to `max(1.8, t_start + 1.0)` seconds so a disturbance injected late in an interactive session is still evaluated.
+- **Stricter `weak-grid-lab/case/v1` validation**: the schema string must match exactly, each section (`grid`, `gfl`, `gfm`, `event`, `solver`, `metadata`) must be an object, and `solver.dt` (20–500 µs) and `event.t_start` must be finite numbers. Invalid case files now exit through the CLI parser with a readable message; the browser importer applies the same checks.
+- **Python and JavaScript defaults agree** for implicit disturbance fields (`v_sag = 0.25`, `dp_step = 0.30`, `scr_post = 1.5`).
+
+### Changed
+- `bundle.py` only builds from a checkout that contains `web/index.html` (never a sibling directory, and never from an installed wheel), and `pyproject.toml` limits package discovery to `weak_grid_lab*` so tests are no longer packaged.
+- READMEs (both languages) now state that the paired `GFM`/`GFL` CSV export is recorded at 500 Hz — one sample every 20 steps of the 10 kHz RK4 solver — and list the current test counts (12 Python, 26 browser).
+- Test coverage extended to 12 Python tests and 26 browser-engine tests.
+
 ## [0.3.1] - 2026-12-16
 
 ### Fixed
