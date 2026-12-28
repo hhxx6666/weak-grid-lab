@@ -62,9 +62,11 @@ def cmd_benchmark() -> int:
 def cmd_run_case(case_path: str) -> int:
     grid, gfl, gfm, event, meta = load_case_file(case_path)
     print(f"Loaded case: {case_path} | SCR={grid.scr}, X/R={grid.xr_ratio}, GFM variant={gfm.variant}, event={event.kind}")
+    # An interactive case can be exported well after the default 1.8 s run.
+    t_end = max(1.8, event.t_start + 1.0) if event.kind != "none" else 1.8
     for mode, params in (("gfl", gfl), ("gfm", gfm)):
         an = analyze_small_signal(mode, grid, params)
-        sim = simulate_inverter(mode, grid, params, event, t_end=1.8, dt=float(meta.get("dt", 1e-4)), downsample=20)
+        sim = simulate_inverter(mode, grid, params, event, t_end=t_end, dt=float(meta.get("dt", 1e-4)), downsample=20)
         top = ", ".join(f"{it['state']}:{it['factor']*100:.0f}%" for it in an["dominant_participation"][:3])
         print(
             f"  {mode.upper():<4}: status={an['status']:<8} maxRe={an['max_real']:+7.2f} "
@@ -149,7 +151,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "benchmark":
         return cmd_benchmark()
     if args.cmd == "run-case":
-        return cmd_run_case(args.path)
+        try:
+            return cmd_run_case(args.path)
+        except (OSError, TypeError, ValueError) as exc:
+            parser.error(str(exc))
     return cmd_presets()
 
 

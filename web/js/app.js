@@ -241,6 +241,11 @@
       if (key === cur) opt.selected = true;
       sel.appendChild(opt);
     }
+    if (!Object.hasOwn(P.PRESETS, cur)) {
+      sel.add(new Option(state.lang === "zh" ? "导入工况" : "Imported case", cur, true, true));
+      $("presetDesc").textContent = "";
+      return;
+    }
     const pr = P.PRESETS[cur];
     if (pr) $("presetDesc").textContent = state.lang === "zh" ? pr.desc_zh : pr.desc_en;
   }
@@ -466,12 +471,13 @@
     state.currentPreset = key;
     state.preTripScr = null;
     clearLargeSigHold();
+    sim.dt = 1e-4;
     const keepVariant = sim.gfm.variant || "vsg_va";
     Object.assign(sim.grid, P.defaultGrid(), pr.grid);
     Object.assign(sim.gfl, P.defaultGFL(), pr.gfl);
     Object.assign(sim.gfm, P.defaultGFM(), pr.gfm, { variant: keepVariant });
     syncSlidersFromSim();
-    $("presetSelect").value = key;
+    populatePresets(true);
     $("presetDesc").textContent = state.lang === "zh" ? pr.desc_zh : pr.desc_en;
 
     sim.reset();
@@ -910,6 +916,8 @@
         const meta = sim.importCaseJSON(parsed);
         state.preTripScr = null;
         clearLargeSigHold();
+        state.currentPreset = meta.preset || "custom";
+        populatePresets(true);
         state.viewMode = meta.viewMode || "twin";
         $("viewModeSeg").querySelectorAll("button").forEach((b) => {
           b.classList.toggle("active", b.getAttribute("data-val") === state.viewMode);
@@ -917,9 +925,6 @@
         syncScopeToolbar();
         syncSlidersFromSim();
         sim.stepDuration(0.10);
-        if (meta.event && meta.event.kind && meta.event.kind !== "none") {
-          sim.injectEvent(Object.assign({}, meta.event, { t_start: sim.t + 0.08 }));
-        }
         scheduleSmallSignalAnalysis(true, true);
         renderAll();
       } catch (err) {

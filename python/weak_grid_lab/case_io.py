@@ -7,6 +7,7 @@ or experiment can be saved as a single JSON file and reproduced deterministicall
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -52,11 +53,21 @@ def _filter_fields(cls, data: dict[str, Any]):
     return cls(**{k: v for k, v in data.items() if k in valid})
 
 
+def _check_number(field: str, value: object, *, positive: bool = False) -> None:
+    if type(value) not in (float, int) or not math.isfinite(value) or (positive and value <= 0):
+        raise ValueError(f"Invalid {field}, expected a {'positive ' if positive else ''}finite number")
+
+
 def load_case_dict(
     payload: dict[str, Any],
 ) -> tuple[GridParams, GFLParams, GFMParams, DisturbanceEvent, dict[str, Any]]:
+    if not isinstance(payload, dict):
+        raise TypeError("Expected a case JSON object")
+    for field in ("grid", "gfl", "gfm", "event", "solver", "metadata"):
+        if field in payload and not isinstance(payload[field], dict):
+            raise ValueError(f"Expected an object for {field}")
     schema = payload.get("schema", "")
-    if schema and not schema.startswith("weak-grid-lab/case/"):
+    if schema and schema != CASE_SCHEMA:
         raise ValueError(f"Unsupported case schema: {schema}")
     grid = _filter_fields(GridParams, payload.get("grid", {}))
     gfl = _filter_fields(GFLParams, payload.get("gfl", {}))
@@ -66,6 +77,11 @@ def load_case_dict(
     gfm = _filter_fields(GFMParams, gfm_raw)
     event = _filter_fields(DisturbanceEvent, payload.get("event", {}))
     solver_meta = dict(payload.get("solver", {}))
+    dt = solver_meta.get("dt", 1e-4)
+    _check_number("solver.dt", dt, positive=True)
+    if not 2e-5 <= dt <= 5e-4:
+        raise ValueError("solver.dt must be between 0.00002 and 0.0005 seconds")
+    _check_number("event.t_start", event.t_start)
     return grid, gfl, gfm, event, solver_meta
 
 

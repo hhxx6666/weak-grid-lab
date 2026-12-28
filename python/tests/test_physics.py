@@ -167,6 +167,18 @@ class TestPhysicsKernel(unittest.TestCase):
         self.assertEqual(m2.variant, "droop_dvc")
         self.assertEqual(e2.kind, "sag")
         self.assertEqual(meta["gfmVariant"], "droop_dvc")
+        with self.assertRaisesRegex(ValueError, "Unsupported case schema"):
+            load_case_dict({**payload, "schema": "weak-grid-lab/case/v2"})
+
+    def test_case_time_settings_and_partial_event(self) -> None:
+        data = {"schema": "weak-grid-lab/case/v1", "event": {"kind": "sag"}}
+        event = load_case_dict(data)[3]
+        self.assertEqual((event.t_start, event.v_sag, event.dp_step, event.scr_post), (0.2, 0.25, 0.3, 1.5))
+        for dt in [0, -1, "bad", float("inf"), True]:
+            with self.subTest(dt=dt), self.assertRaisesRegex(ValueError, "dt"):
+                load_case_dict({**data, "solver": {"dt": dt}})
+        with self.assertRaisesRegex(ValueError, "t_start"):
+            load_case_dict({**data, "event": {"kind": "sag", "t_start": "late"}})
 
     def test_cli_version_matches_pyproject(self) -> None:
         from weak_grid_lab import __version__

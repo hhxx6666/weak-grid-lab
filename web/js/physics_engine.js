@@ -151,7 +151,7 @@
       const dt = t - ev.t_start;
       if (ev.kind === "sag") {
         const dur = ev.duration != null ? ev.duration : 0.25;
-        const vs = ev.v_sag != null ? ev.v_sag : 0.20;
+        const vs = ev.v_sag != null ? ev.v_sag : 0.25;
         if (dt <= dur) {
           v_g = vs;
           active = true;
@@ -179,10 +179,10 @@
         }
         active = dt < 1.2;
       } else if (ev.kind === "p_step") {
-        dp_ref = ev.dp_step != null ? ev.dp_step : 0.25;
+        dp_ref = ev.dp_step != null ? ev.dp_step : 0.30;
         active = dt < 0.5;
       } else if (ev.kind === "scr_drop") {
-        scr_eff = ev.scr_post != null ? ev.scr_post : 1.4;
+        scr_eff = ev.scr_post != null ? ev.scr_post : 1.5;
         active = dt < 0.8;
       }
     }
@@ -1137,7 +1137,6 @@
       this._k1_m = new Float64Array(14); this._k2_m = new Float64Array(14);
       this._k3_m = new Float64Array(14); this._k4_m = new Float64Array(14);
       this._xt_m = new Float64Array(14);
-      this.lastInjectedEvent = null;
 
       this.reset();
     }
@@ -1178,14 +1177,12 @@
 
     injectEvent(ev) {
       this.event = Object.assign({ t_start: this.t + 0.002 }, ev);
-      this.lastInjectedEvent = Object.assign({}, ev);
-      delete this.lastInjectedEvent.t_start;
       this.eventMarkers.push({ t: this.event.t_start, kind: this.event.kind });
       if (this.eventMarkers.length > 12) this.eventMarkers.shift();
     }
 
     exportCaseJSON(meta) {
-      const ev = this.lastInjectedEvent ? Object.assign({ t_start: 0.25 }, this.lastInjectedEvent) : { kind: "none" };
+      const ev = this.event ? Object.assign({}, this.event) : { kind: "none" };
       return {
         schema: "weak-grid-lab/case/v1",
         metadata: {
@@ -1206,17 +1203,32 @@
     }
 
     importCaseJSON(payload) {
-      if (!payload || typeof payload !== "object") throw new Error("Invalid case JSON");
-      if (payload.grid) Object.assign(this.grid, defaultGrid(), payload.grid);
-      if (payload.gfl) Object.assign(this.gfl, defaultGFL(), payload.gfl);
-      if (payload.gfm) Object.assign(this.gfm, defaultGFM(), payload.gfm);
+      if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new Error("Invalid case JSON");
+      if (payload.schema && payload.schema !== "weak-grid-lab/case/v1") {
+        throw new Error("Unsupported case schema: " + payload.schema);
+      }
+      for (const key of ["grid", "gfl", "gfm", "event", "solver", "metadata"]) {
+        if (key in payload && (!payload[key] || typeof payload[key] !== "object" || Array.isArray(payload[key]))) {
+          throw new Error("Expected an object for " + key);
+        }
+      }
+      const { dt = 1e-4 } = payload.solver || {};
+      if (!Number.isFinite(dt) || dt < 2e-5 || dt > 5e-4) throw new Error("Invalid solver.dt");
+      if (payload.event?.t_start !== undefined && !Number.isFinite(payload.event.t_start)) {
+        throw new Error("Invalid event.t_start");
+      }
+      Object.assign(this.grid, defaultGrid(), payload.grid);
+      Object.assign(this.gfl, defaultGFL(), payload.gfl);
+      Object.assign(this.gfm, defaultGFM(), payload.gfm);
       if (payload.solver && payload.solver.gfmVariant && (!payload.gfm || !payload.gfm.variant)) {
         this.gfm.variant = payload.solver.gfmVariant;
       }
-      if (payload.solver && typeof payload.solver.dt === "number" && payload.solver.dt >= 2e-5 && payload.solver.dt <= 5e-4) {
-        this.dt = payload.solver.dt;
-      }
+      this.dt = dt;
       this.reset();
+      // Schedule before any UI warm-up so early disturbances are replayed too.
+      if (payload.event?.kind && payload.event.kind !== "none") {
+        this.injectEvent({ ...payload.event, t_start: payload.event.t_start ?? 0.2 });
+      }
       return {
         viewMode: (payload.solver && payload.solver.viewMode) || "twin",
         preset: (payload.metadata && payload.metadata.preset) || "custom",

@@ -179,6 +179,36 @@
       assert(meta.event && meta.event.kind === "phase_jump", "imported event kind");
     });
 
+    run("case_json:replay_original_time_and_clear_on_reset", () => {
+      const sim = new P.TwinLabSimulator();
+      sim.injectEvent({ kind: "sag", t_start: 0.037, duration: 0.025, v_sag: 0.5 });
+      sim.stepDuration(0.08);
+      const saved = sim.exportCaseJSON();
+      assert(saved.event.t_start === 0.037, "must keep the actual event time");
+      const replay = new P.TwinLabSimulator();
+      replay.importCaseJSON(saved);
+      replay.stepDuration(0.08);
+      assert(replay.eventMarkers.length === 1, "import should schedule exactly one disturbance");
+      assert(replay.exportInverterCSV("gfm") === sim.exportInverterCSV("gfm"), "same case must reproduce the waveform");
+      replay.reset();
+      assert(replay.exportCaseJSON().event.kind === "none", "reset must remove stale events");
+      replay.injectEvent({ kind: "p_step", dp_step: 0.1 });
+      replay.importCaseJSON({ ...saved, event: { kind: "none" } });
+      assert(replay.exportCaseJSON().event.kind === "none", "no event may leak from the previous case");
+    });
+
+    run("case_json:implicit_event_matches_python_defaults", () => {
+      for (const [kind, fields] of [["sag", { v_sag: 0.25 }], ["p_step", { dp_step: 0.3 }], ["scr_drop", { scr_post: 1.5 }]]) {
+        const waveform = event => {
+          const sim = new P.TwinLabSimulator();
+          sim.importCaseJSON({ schema: "weak-grid-lab/case/v1", event: { kind, t_start: 0.01, ...event } });
+          sim.stepDuration(0.05);
+          return sim.exportInverterCSV("gfm");
+        };
+        assert(waveform({}) === waveform(fields), "default mismatch for " + kind);
+      }
+    });
+
     // 6. Paired GFL / GFM Time-Domain CSV Export (TraceLab CSV Compatibility)
     run("csv_export:gfl_gfm_pair_and_trigger", () => {
       const pr = P.PRESETS.freq_inertia;

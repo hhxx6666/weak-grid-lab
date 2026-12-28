@@ -25,9 +25,9 @@ A lightweight, zero-dependency, open-source Web & Python laboratory for explorin
 - **Modal Participation Factors & Hover Readouts**:
   - Normalized left/right eigenvector participation factors $p_{ki} = \frac{|V_{ki} W_{ik}|}{\sum_m |V_{mi} W_{im}|}$ computed in the browser via shifted inverse iteration (and `np.linalg.eig` in Python), plus hover readouts across the oscilloscope, Nyquist, Bode, and s-plane plots and direct numeric input for every parameter.
 - **Reproducible Case JSON (`weak-grid-lab/case/v1`)**:
-  - Export/import operating points, disturbances, and GFM architecture as a single JSON file ([example](examples/weak_grid_pll_sso.json)), runnable in both the browser and `python -m weak_grid_lab.cli run-case`.
+  - Export/import operating points, disturbances, and GFM architecture as a single JSON file ([example](examples/weak_grid_pll_sso.json)), runnable in both the browser and `python -m weak_grid_lab.cli run-case`. The case stores one disturbance with its original `event.t_start` in seconds. Both readers accept `solver.dt` from 20 to 500 µs and default to 100 µs.
 - **Paired GFL / GFM CSV Export (TraceLab CSV Compatible)**:
-  - Export matched `GFM` (baseline) and `GFL` (candidate) 10 kHz RK4 CSVs with shared headers (`time_s`, `freq_Hz`, `P_pu`, `Q_pu`, `Vp_pu`, `Ig_pu`, `delta_deg`, `va..ic`) and an automatic `0 -> 1` `trigger_event` marker at disturbance injection for [TraceLab CSV](https://hhxx6666.github.io/tracelab-csv/).
+  - Export matched `GFM` (baseline) and `GFL` (candidate) CSVs at 500 Hz by default (one sample every 20 steps of the 10 kHz RK4 solver) with shared headers (`time_s`, `freq_Hz`, `P_pu`, `Q_pu`, `Vp_pu`, `Ig_pu`, `delta_deg`, `va..ic`) and an automatic `0 -> 1` `trigger_event` marker at disturbance injection for [TraceLab CSV](https://hhxx6666.github.io/tracelab-csv/).
 
 ## Literature Benchmarks & Analytical Checks
 
@@ -92,10 +92,10 @@ Also printed in Section 4 of `cli benchmark`: across all 6 presets, both `vsg_va
 python -m pip install -e .
 weak-grid-lab --version
 
-# 1) Python physics, dual-GFM, participation, benchmark, CLI & JSON roundtrip tests (11 tests)
+# 1) Python physics, dual-GFM, participation, benchmark, CLI & JSON roundtrip tests (12 tests)
 python -m unittest discover -s python/tests -v
 
-# 2) Browser/Node JavaScript engine tests (24 tests: 18-point Python-vs-JS golden check,
+# 2) Browser/Node JavaScript engine tests (26 tests including an 18-point Python-vs-JS golden check,
 #    LVRT warning-banner trigger flags, synthetic inertia, 2D heatmap, JSON & CSV export)
 node web/tests/test_web_engine.js
 # Or open web/tests/runner.html directly in any browser!

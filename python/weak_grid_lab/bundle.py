@@ -9,9 +9,18 @@ import re
 from pathlib import Path
 
 
+def _source_root() -> Path:
+    # Installed wheels contain the Python API, not the editable web tree.
+    # Only build from a checkout of this project, never a sibling lab.
+    for root in (Path.cwd(), Path(__file__).resolve().parents[2]):
+        if (root / "python/weak_grid_lab/bundle.py").is_file() and (root / "web/index.html").is_file():
+            return root
+    raise FileNotFoundError("Run from the weak-grid-lab repository root containing web/index.html.")
+
+
 def render_standalone(repo_root: Path | None = None) -> tuple[Path, str]:
     if repo_root is None:
-        repo_root = Path(__file__).resolve().parents[2]
+        repo_root = _source_root()
     web_dir = repo_root / "web"
     dist_dir = repo_root / "dist"
 
@@ -51,6 +60,11 @@ def check_standalone_fresh(repo_root: Path | None = None) -> bool:
 
 if __name__ == "__main__":
     import sys
+    try:
+        _source_root()
+    except FileNotFoundError as exc:
+        raise SystemExit(str(exc)) from exc
+
     if "--check" in sys.argv:
         if not check_standalone_fresh():
             print("ERROR: dist/weak-grid-lab-standalone.html is stale! Run: python -m weak_grid_lab.bundle", file=sys.stderr)

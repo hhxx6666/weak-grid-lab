@@ -27,6 +27,7 @@ weak-grid-lab = "weak_grid_lab.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["python"]
+include = ["weak_grid_lab*"]
 
 [tool.ruff]
 target-version = "py310"

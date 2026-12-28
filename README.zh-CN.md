@@ -23,9 +23,9 @@
 3. **模态参与因子、悬浮读数与精确参数键入**：
    - 浏览器端通过复位移反迭代求解左右特征向量并计算归一化参与因子 $p_{ki} = \frac{|V_{ki} W_{ik}|}{\sum_m |V_{mi} W_{im}|}$；示波器、奈奎斯特、波特图与极点图均支持鼠标悬浮读数，所有控制参数支持滑块拖动与直接数值键入。
 4. **可复现工况文件导出/导入（`weak-grid-lab/case/v1`）**：
-   - 将全部电网/控制器参数、GFM 架构与注入扰动导出为单个 JSON（示例 [weak_grid_pll_sso.json](examples/weak_grid_pll_sso.json)），可在浏览器与 Python CLI（`run-case`）之间复现同一算例。
+   - 将全部电网/控制器参数、GFM 架构与注入扰动导出为单个 JSON（示例 [weak_grid_pll_sso.json](examples/weak_grid_pll_sso.json)），可在浏览器与 Python CLI（`run-case`）之间复现同一算例。工况文件保存一次扰动及其起始时刻 `event.t_start`（秒）。两端接受的步长 `solver.dt` 为 20 至 500 µs，默认 100 µs。
 5. **GFL / GFM 配对时域 CSV 导出（适配 TraceLab CSV）**：
-   - 导出列名一致的 `GFM`（基准）与 `GFL`（待测）时域波形 CSV（含 `time_s`、`freq_Hz`、`P_pu`、`Q_pu`、`Vp_pu`、`Ig_pu`、`delta_deg`、`va..ic` 及扰动时刻 `0 -> 1` 的 `trigger_event` 列），可直接拖入 [TraceLab CSV](https://hhxx6666.github.io/tracelab-csv/) 做触发对齐与超差区间统计。
+   - 默认以 10 kHz 求解，每 20 步记录一次，CSV 采样率为 500 Hz。导出列名一致的 `GFM`（基准）与 `GFL`（待测）时域波形 CSV（含 `time_s`、`freq_Hz`、`P_pu`、`Q_pu`、`Vp_pu`、`Ig_pu`、`delta_deg`、`va..ic` 及扰动时刻 `0 -> 1` 的 `trigger_event` 列），可直接拖入 [TraceLab CSV](https://hhxx6666.github.io/tracelab-csv/) 做触发对齐与超差区间统计。
 
 ## 文献基准校验与解析核验
 
@@ -90,10 +90,10 @@
 python -m pip install -e .
 weak-grid-lab --version
 
-# 1) Python 物理、双构网架构、参与因子、外部基准、CLI 与 JSON 回归测试（11 项）
+# 1) Python 物理、双构网架构、参与因子、外部基准、CLI 与 JSON 回归测试（12 项）
 python -m unittest discover -s python/tests -v
 
-# 2) 浏览器/Node JavaScript 引擎测试（24 项：18 组 Python-JS 金标对差、LVRT 警告横幅触发、惯量响应、相图、JSON 与 CSV 导出）
+# 2) 浏览器/Node JavaScript 引擎测试（26 项，含 18 组 Python-JS 金标对差、LVRT 警告横幅触发、惯量响应、相图、JSON 与 CSV 导出）
 node web/tests/test_web_engine.js
 # 或直接在浏览器打开 web/tests/runner.html 运行同一套测试！
 
